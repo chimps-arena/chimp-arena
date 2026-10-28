@@ -10,6 +10,7 @@
  */
 import { hash32, mulberry32 } from "./rng";
 import { CHUNK_SIZE } from "./chunks";
+import { zoneAt, type ZoneName } from "./zones";
 import type { DepositKind } from "./deposits";
 
 export interface ChunkDeposit {
@@ -26,6 +27,7 @@ export interface GeneratedChunk {
   cy: number;
   genVersion: number;
   deposits: ChunkDeposit[];
+  zone: ZoneName;
 }
 
 const DEPOSIT_KINDS: DepositKind[] = ["gold", "diamond", "ruby"];
@@ -35,7 +37,10 @@ export function generateChunk(seed: number, genVersion: number, cx: number, cy: 
   const rand = mulberry32(chunkSeed);
 
   const deposits: ChunkDeposit[] = [];
-  const count = 3 + Math.floor(rand() * 5); // 3-7 per chunk - placeholder density, tune later
+  // 18-29 per 256m chunk. Was 3-7, which at walking pace meant a minute of
+  // exploring between finds - too sparse to feel like a mining world. Still
+  // a placeholder pending real tuning.
+  const count = 18 + Math.floor(rand() * 12);
   for (let i = 0; i < count; i++) {
     const kind = DEPOSIT_KINDS[Math.floor(rand() * DEPOSIT_KINDS.length)];
     deposits.push({
@@ -46,5 +51,5 @@ export function generateChunk(seed: number, genVersion: number, cx: number, cy: 
     });
   }
 
-  return { cx, cy, genVersion, deposits };
+  return { cx, cy, genVersion, deposits, zone: zoneAt(cx, cy) };
 }

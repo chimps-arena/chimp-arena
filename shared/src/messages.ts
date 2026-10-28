@@ -19,10 +19,33 @@ export interface RequestChunkMessage {
   cy: number;
 }
 
-/** Client -> server: start digging a specific deposit. Server validates the
- *  claimed position against its own record of where that player actually is (B4). */
+/** Client -> server: same shape for both "dig_start" (begin digging this
+ *  deposit - server checks it's real and in range) and "dig_claim" (I've
+ *  waited, pay out the result - server checks enough real time actually
+ *  passed since the matching dig_start, see shared/mining.ts's
+ *  digDurationSeconds). Server validates the claimed position against its
+ *  own record of where that player actually is (B4). */
 export interface DigStartMessage {
   depositId: string;
+}
+
+/** Server -> client: a dig_start was accepted. `seconds` is the server's own
+ *  required wait for THIS deposit's current extraction total - the client
+ *  must time its dig_claim off this, not its own local history, since other
+ *  players digging the same deposit raise the cost without this client ever
+ *  hearing about it. */
+export interface DigStartedMessage {
+  depositId: string;
+  seconds: number;
+}
+
+export type DigErrorReason = "unknown_deposit" | "out_of_range" | "not_digging" | "not_ready";
+
+/** Server -> client: a dig_start or dig_claim was rejected, and why - so a
+ *  rejected action is never just silence on the client. */
+export interface DigErrorMessage {
+  depositId: string;
+  reason: DigErrorReason;
 }
 
 /** Server -> client: the outcome of a dig, after the server's own timer/cooldown

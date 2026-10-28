@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@colyseus/schema": "^5.0.42"
+  },
   "devDependencies": {
     "typescript": "^5",
     "vitest": "^3"

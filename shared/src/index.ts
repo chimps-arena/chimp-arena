@@ -4,3 +4,6 @@ export * from "./deposits";
 export * from "./messages";
 export * from "./generateChunk";
 export * from "./movement";
+export * from "./mining";
+export * from "./schema";
+export * from "./zones";
