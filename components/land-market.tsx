@@ -34,13 +34,26 @@ export function LandMarket() {
   // world's "view this zone's properties" HUD link) - "all" otherwise.
   const searchParams = useSearchParams();
   const [zone, setZone] = useState<string>(() => searchParams.get("zone") || "all");
+  const [selected, setSelected] = useState<LandProperty | null>(null);
+  const [phase, setPhase] = useState<Phase>("idle");
+  // ?property=<id> (from clicking a building in the 3D world) opens that
+  // property's buy dialog directly once the listings load - if it's still
+  // for sale. A sold or unknown id just shows the market as normal.
+  const [wantedPropertyId] = useState(() => searchParams.get("property"));
 
   useEffect(() => {
     let active = true;
     fetch("/api/land")
       .then((r) => r.json())
       .then((d) => {
-        if (active) setProperties(d.properties ?? []);
+        if (!active) return;
+        const list: LandProperty[] = d.properties ?? [];
+        setProperties(list);
+        const wanted = wantedPropertyId ? list.find((p) => p.id === wantedPropertyId) : undefined;
+        if (wanted) {
+          setSelected(wanted);
+          setPhase("confirm");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -48,7 +61,7 @@ export function LandMarket() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [wantedPropertyId]);
 
   const zones = useMemo(
     () => Array.from(new Set(properties.map((p) => p.zone))),
@@ -57,8 +70,6 @@ export function LandMarket() {
   const visible = zone === "all" ? properties : properties.filter((p) => p.zone === zone);
 
   const { track } = useTxTracker();
-  const [selected, setSelected] = useState<LandProperty | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
   const salesAvailable = useSalesAvailability();
   const [error, setError] = useState<DescribedTxError | null>(null);
   const [result, setResult] = useState<{ asset: string; signature: string; warning?: string } | null>(null);

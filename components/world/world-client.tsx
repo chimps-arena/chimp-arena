@@ -30,10 +30,14 @@ import { Stars } from "@react-three/drei";
 import * as THREE from "three";
 import { Client } from "@colyseus/sdk";
 import { createRoomContext } from "@colyseus/react";
+import { Buildings, ZONE_ACCENT } from "@/components/world/buildings";
+import type { WorldProperty } from "@/lib/types";
 import {
   CHUNK_SIZE,
   DIG_RANGE_METERS,
+  FOOTPRINT_RADIUS,
   MAX_SPEED_MPS,
+  archetypeFor,
   MiningRoomState,
   TERRAIN_AMPLITUDE,
   WORLD_CHUNKS,
@@ -106,14 +110,19 @@ const AIM_MAX_DISTANCE = 40;
 /** Client-side margin under the server's range, so a prompt that says
  *  "in range" can't be rejected as out of range a moment later. */
 const CLIENT_DIG_RANGE = DIG_RANGE_METERS - 0.3;
+/** How close (beyond its footprint) you must be to a building to use it. */
+const PROPERTY_REACH = 9;
+/** Re-poll so a sale made elsewhere shows up in the world without a reload. */
+const PROPERTY_REFRESH_MS = 60_000;
+/** Keep a body's width between the player and a wall. */
+const PLAYER_RADIUS = 0.5;
 
 // ----------------------------------------------------------------- HUD ---
 
-interface HoverInfo {
-  depositId: string;
-  kind: DepositKind;
-  inRange: boolean;
-}
+/** Whatever the crosshair is on: an ore deposit or a property's building. */
+type HoverInfo =
+  | { type: "deposit"; id: string; ore: DepositKind; inRange: boolean }
+  | { type: "property"; id: string; property: WorldProperty; inRange: boolean };
 interface DigInfo {
   depositId: string;
   kind: DepositKind;
@@ -353,29 +362,47 @@ function TerrainChunk({ cx, cy }: { cx: number; cy: number }) {
   );
 }
 
-function RockField({ cx, cy }: { cx: number; cy: number }) {
+function RockField({
+  cx,
+  cy,
+  avoid,
+}: {
+  cx: number;
+  cy: number;
+  /** Building footprints - a rock that would poke through one is hidden. */
+  avoid: Array<{ x: number; z: number; r: number }>;
+}) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const color = inWorldChunk(cx, cy) ? ZONE_PALETTE[zoneAt(cx, cy)].rock : OUTLANDS.rock;
 
   useEffect(() => {
     const m = mesh.current;
     if (!m) return;
-    // Deterministic per chunk, so every client sees the same rocks.
+    // Deterministic per chunk (and every client has the same plots), so
+    // every client sees the same rocks.
     const rand = mulberry32(hash32(`rocks:${cx}:${cy}`));
     const dummy = new THREE.Object3D();
     for (let i = 0; i < ROCKS_PER_CHUNK; i++) {
       const x = cx * CHUNK_SIZE + rand() * CHUNK_SIZE;
       const z = cy * CHUNK_SIZE + rand() * CHUNK_SIZE;
       const s = 0.35 + Math.pow(rand(), 3) * 3.2;
+      const rx = rand() * Math.PI;
+      const ry = rand() * Math.PI;
+      const rz = rand() * Math.PI;
+      const squash = 0.55 + rand() * 0.6;
+      const blocked = avoid.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + s + 1);
       dummy.position.set(x, heightAt(x, z) + s * 0.15, z);
-      dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-      dummy.scale.set(s, s * (0.55 + rand() * 0.6), s);
+      dummy.rotation.set(rx, ry, rz);
+      // Still consume the same random numbers either way, so hiding one
+      // rock never reshuffles the rest of the chunk.
+      if (blocked) dummy.scale.setScalar(0);
+      else dummy.scale.set(s, s * squash, s);
       dummy.updateMatrix();
       m.setMatrixAt(i, dummy.matrix);
     }
     m.instanceMatrix.needsUpdate = true;
     m.computeBoundingSphere();
-  }, [cx, cy]);
+  }, [cx, cy, avoid]);
 
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, ROCKS_PER_CHUNK]} castShadow receiveShadow>
@@ -570,9 +597,38 @@ function Scene({ hud }: { hud: Hud }) {
   const claimTimer = useRef<number | null>(null);
   const me = useRef<THREE.Group>(null);
   const depositRoot = useRef<THREE.Group>(null);
+  const buildingRoot = useRef<THREE.Group>(null);
 
   const [center, setCenter] = useState(SPAWN_CHUNK);
   const [chunks, setChunks] = useState(() => new Map<string, GeneratedChunk>());
+  const [properties, setProperties] = useState<WorldProperty[]>([]);
+
+  // Collision circles for every building, from the same footprint the
+  // seeding script spaced them by.
+  const obstacles = useMemo(
+    () => properties.map((p) => ({ x: p.plotX, z: p.plotZ, r: FOOTPRINT_RADIUS[archetypeFor(p.type)] })),
+    [properties],
+  );
+  const propertiesById = useMemo(() => new Map(properties.map((p) => [p.id, p])), [properties]);
+
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      fetch("/api/world/properties")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { properties?: WorldProperty[] } | null) => {
+          if (active && d?.properties) setProperties(d.properties);
+        })
+        // A failed poll keeps the buildings we already have rather than
+        // emptying the world; the next poll tries again.
+        .catch(() => undefined);
+    void load();
+    const timer = window.setInterval(load, PROPERTY_REFRESH_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   // ---- server messages
   useRoomMessage("chunk", (c: GeneratedChunk) => {
@@ -661,20 +717,35 @@ function Scene({ hud }: { hud: Hud }) {
         return;
       }
       if (e.button !== 0) return;
-      tryDig();
+      interact();
     }
     function onLockChange() {
       hud.onLock(isLocked());
     }
-    function tryDig() {
+    function interact() {
       const target = hoverRef.current;
-      if (!room || !target || pending.current) return;
-      if (!target.inRange) {
-        hud.toast(`${ORE_LABEL[target.kind]} - move closer`, "info");
+      if (!room || !target) return;
+
+      if (target.type === "property") {
+        const p = target.property;
+        if (!target.inRange) return hud.toast(`${p.name} - move closer`, "info");
+        if (p.status === "sold") return hud.toast(p.ownerHandle ? `Owned by ${p.ownerHandle}` : "Already owned", "info");
+        if (p.status === "coming_soon") return hud.toast(`${p.name} isn't on the market yet`, "info");
+        // Buying goes through the existing market purchase flow (no new
+        // wallet code here) in a new tab, opened on this exact property.
+        document.exitPointerLock();
+        window.open(
+          `/market?zone=${encodeURIComponent(p.zone)}&property=${encodeURIComponent(p.id)}`,
+          "_blank",
+          "noopener",
+        );
         return;
       }
-      pending.current = { depositId: target.depositId, kind: target.kind };
-      room.send("dig_start", { depositId: target.depositId });
+
+      if (pending.current) return;
+      if (!target.inRange) return hud.toast(`${ORE_LABEL[target.ore]} - move closer`, "info");
+      pending.current = { depositId: target.id, kind: target.ore };
+      room.send("dig_start", { depositId: target.id });
     }
 
     window.addEventListener("keydown", onKeyDown);
@@ -725,6 +796,17 @@ function Scene({ hud }: { hud: Hud }) {
     const pos = position.current;
     pos.x = THREE.MathUtils.clamp(pos.x + velocity.current.x * dt, 1, WORLD_SIZE - 1);
     pos.z = THREE.MathUtils.clamp(pos.z + velocity.current.y * dt, 1, WORLD_SIZE - 1);
+    // Buildings are solid: push out of any footprint we've walked into.
+    for (const o of obstacles) {
+      const dx = pos.x - o.x;
+      const dz = pos.z - o.z;
+      const minDist = o.r + PLAYER_RADIUS;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= minDist * minDist) continue;
+      const dist = Math.sqrt(distSq) || 0.0001;
+      pos.x = o.x + (dx / dist) * minDist;
+      pos.z = o.z + (dz / dist) * minDist;
+    }
     pos.y = heightAt(pos.x, pos.z);
     const moving = velocity.current.lengthSq() > 0.3;
 
@@ -772,22 +854,45 @@ function Scene({ hud }: { hud: Hud }) {
     camera.lookAt(pivot);
 
     // Aim: the screen centre, because a pointer-locked click has no cursor.
+    // Deposits and buildings in one cast, nearest hit wins - so a crystal in
+    // front of a building is what you mine, not the building behind it.
     let hover: HoverInfo | null = null;
-    if (depositRoot.current) {
+    const aimTargets = [depositRoot.current, buildingRoot.current].filter((g): g is THREE.Group => g !== null);
+    if (aimTargets.length) {
       raycaster.setFromCamera(screenCenter, camera);
       raycaster.far = AIM_MAX_DISTANCE;
-      const hits = raycaster.intersectObject(depositRoot.current, true);
-      for (const hit of hits) {
+      for (const hit of raycaster.intersectObjects(aimTargets, true)) {
         let node: THREE.Object3D | null = hit.object;
-        while (node && node.userData.depositId === undefined) node = node.parent;
+        while (node && node.userData.depositId === undefined && node.userData.propertyId === undefined) {
+          node = node.parent;
+        }
         if (!node) continue;
-        const { depositId, kind, x, z } = node.userData as { depositId: string; kind: DepositKind; x: number; z: number };
-        hover = { depositId, kind, inRange: Math.hypot(x - pos.x, z - pos.z) <= CLIENT_DIG_RANGE };
+        if (node.userData.depositId !== undefined) {
+          const { depositId, kind, x, z } = node.userData as { depositId: string; kind: DepositKind; x: number; z: number };
+          hover = { type: "deposit", id: depositId, ore: kind, inRange: Math.hypot(x - pos.x, z - pos.z) <= CLIENT_DIG_RANGE };
+        } else {
+          const property = propertiesById.get(node.userData.propertyId as string);
+          if (!property) continue;
+          const reach = FOOTPRINT_RADIUS[archetypeFor(property.type)] + PROPERTY_REACH;
+          hover = {
+            type: "property",
+            id: property.id,
+            property,
+            inRange: Math.hypot(property.plotX - pos.x, property.plotZ - pos.z) <= reach,
+          };
+        }
         break;
       }
     }
     const prev = hoverRef.current;
-    if (prev?.depositId !== hover?.depositId || prev?.inRange !== hover?.inRange) {
+    // Re-announce when the property data itself changes too (e.g. it just
+    // sold), not only when the target or range changes.
+    const changed =
+      prev?.type !== hover?.type ||
+      prev?.id !== hover?.id ||
+      prev?.inRange !== hover?.inRange ||
+      (prev?.type === "property" && hover?.type === "property" && prev.property !== hover.property);
+    if (changed) {
       hoverRef.current = hover;
       hud.onHover(hover);
     }
@@ -803,6 +908,56 @@ function Scene({ hud }: { hud: Hud }) {
   const others = players && room ? Object.entries(players).filter(([id]) => id !== room.sessionId) : [];
 
   return (
+    <SceneContents
+      center={center}
+      terrainChunks={terrainChunks}
+      visibleDeposits={visibleDeposits}
+      properties={properties}
+      obstacles={obstacles}
+      others={others}
+      position={position}
+      me={me}
+      depositRoot={depositRoot}
+      buildingRoot={buildingRoot}
+    />
+  );
+}
+
+/** What the scene draws. Split from Scene's logic so the building list is
+ *  memoised on the chunk ring, not rebuilt on every server state patch. */
+function SceneContents({
+  center,
+  terrainChunks,
+  visibleDeposits,
+  properties,
+  obstacles,
+  others,
+  position,
+  me,
+  depositRoot,
+  buildingRoot,
+}: {
+  center: { cx: number; cy: number };
+  terrainChunks: Array<{ cx: number; cy: number }>;
+  visibleDeposits: GeneratedChunk[];
+  properties: WorldProperty[];
+  obstacles: Array<{ x: number; z: number; r: number }>;
+  others: Array<[string, { x: number; z: number }]>;
+  position: RefObject<THREE.Vector3>;
+  me: RefObject<THREE.Group | null>;
+  depositRoot: RefObject<THREE.Group | null>;
+  buildingRoot: RefObject<THREE.Group | null>;
+}) {
+  const nearbyProperties = useMemo(
+    () =>
+      properties.filter((p) => {
+        const c = toChunk(p.plotX, p.plotZ);
+        return Math.abs(c.cx - center.cx) <= 1 && Math.abs(c.cy - center.cy) <= 1;
+      }),
+    [properties, center.cx, center.cy],
+  );
+
+  return (
     <>
       <fog attach="fog" args={[SKY_HORIZON, FOG_NEAR, FOG_FAR]} />
       <hemisphereLight args={["#c9b8ff", "#3a2618", 0.9]} />
@@ -812,7 +967,7 @@ function Scene({ hud }: { hud: Hud }) {
       {terrainChunks.map(({ cx, cy }) => (
         <group key={`${cx}_${cy}`}>
           <TerrainChunk cx={cx} cy={cy} />
-          <RockField cx={cx} cy={cy} />
+          <RockField cx={cx} cy={cy} avoid={obstacles} />
         </group>
       ))}
 
@@ -820,6 +975,10 @@ function Scene({ hud }: { hud: Hud }) {
         {visibleDeposits.map((c) => (
           <ChunkDeposits key={`${c.cx}_${c.cy}`} chunk={c} />
         ))}
+      </group>
+
+      <group ref={buildingRoot}>
+        <Buildings properties={nearbyProperties} />
       </group>
 
       <Avatar ref={me} suit="#3ddc97" visor="#7ef0ff" />
@@ -916,20 +1075,21 @@ function Shell() {
               hover?.inRange ? "scale-150 border-accent bg-accent/30" : hover ? "border-white/70" : "border-white/40"
             }`}
           />
-          {hover && (
+          {hover?.type === "deposit" && (
             <div className="absolute left-1/2 top-6 -translate-x-1/2 whitespace-nowrap rounded bg-black/55 px-2 py-0.5 text-xs">
               {hover.inRange ? (
                 <>
-                  <span className="font-semibold" style={{ color: ORE_COLOR[hover.kind] }}>
-                    {ORE_LABEL[hover.kind]}
+                  <span className="font-semibold" style={{ color: ORE_COLOR[hover.ore] }}>
+                    {ORE_LABEL[hover.ore]}
                   </span>{" "}
                   · click to mine
                 </>
               ) : (
-                <span className="text-white/70">{ORE_LABEL[hover.kind]} · move closer</span>
+                <span className="text-white/70">{ORE_LABEL[hover.ore]} · move closer</span>
               )}
             </div>
           )}
+          {hover?.type === "property" && <PropertyCard property={hover.property} inRange={hover.inRange} />}
         </div>
       )}
 
@@ -1000,7 +1160,7 @@ function Shell() {
       </div>
 
       <div className="pointer-events-none absolute bottom-3 left-4 text-[11px] text-white/45">
-        WASD move · Mouse look · Click mine · Esc release cursor
+        WASD move · Mouse look · Click to mine or buy · Esc release cursor
       </div>
 
       {/* not playing yet / paused */}
@@ -1011,10 +1171,42 @@ function Shell() {
           <div className="mt-3 text-sm text-white/70">
             {touchOnly
               ? "This needs a mouse and keyboard - mobile controls aren't built yet."
-              : "WASD to move · mouse to look · click a glowing crystal to mine it"}
+              : "WASD to move · mouse to look · click a crystal to mine it · walk up to a gold beacon to buy that land"}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function formatType(type: string) {
+  return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** What you see when the crosshair rests on a building. */
+function PropertyCard({ property: p, inRange }: { property: WorldProperty; inRange: boolean }) {
+  const accentColor = ZONE_ACCENT[p.zone as ZoneName] ?? "#cccccc";
+  let action: ReactNode;
+  if (p.status === "sold") {
+    action = <span className="text-white/80">Owned{p.ownerHandle ? ` by ${p.ownerHandle}` : ""}</span>;
+  } else if (p.status === "coming_soon") {
+    action = <span className="text-white/60">Not on the market yet</span>;
+  } else if (inRange) {
+    action = <span className="font-semibold text-accent">Click to buy</span>;
+  } else {
+    action = <span className="text-white/60">Move closer to buy</span>;
+  }
+
+  return (
+    <div className="absolute left-1/2 top-7 w-60 -translate-x-1/2 rounded-lg border border-white/10 bg-black/70 p-3 text-xs backdrop-blur">
+      <div className="text-[10px] uppercase tracking-[0.25em]" style={{ color: accentColor }}>
+        {p.zone} · {formatType(p.type)}
+      </div>
+      <div className="mt-0.5 text-sm font-bold leading-tight">{p.name}</div>
+      {p.status === "for_sale" && (
+        <div className="mt-1 font-semibold tabular-nums text-[#ffcf4a]">{p.priceChimp.toLocaleString()} $CHIMP</div>
+      )}
+      <div className="mt-1.5">{action}</div>
     </div>
   );
 }

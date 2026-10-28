@@ -7,3 +7,4 @@ export * from "./movement";
 export * from "./mining";
 export * from "./schema";
 export * from "./zones";
+export * from "./properties";

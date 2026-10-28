@@ -47,6 +47,24 @@ export interface LandProperty {
   nonTransferable: boolean;
 }
 
+/** A property as it physically stands in the 3D world (GET /api/world/properties). */
+export interface WorldProperty {
+  id: string;
+  name: string;
+  zone: string;
+  type: string;
+  priceChimp: number;
+  /** "for_sale": live on the market. "sold": an owned NFT. "coming_soon":
+   *  placed in the world, but its art/metadata isn't uploaded yet. */
+  status: "for_sale" | "sold" | "coming_soon";
+  /** Handle from the owner_wallet cache - can lag behind an external
+   *  (e.g. Tensor) resale, since the on-chain asset is the real owner. */
+  ownerHandle: string | null;
+  plotX: number;
+  plotZ: number;
+  plotRotation: number;
+}
+
 export interface Crew {
   id: string;
   slug: string;

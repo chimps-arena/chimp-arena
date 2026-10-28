@@ -8,6 +8,14 @@ import { hash32, mulberry32 } from "./rng";
 /** Metres per chunk side. */
 export const CHUNK_SIZE = 256;
 
+/** The one world's generation inputs. Shared (not private to the server)
+ *  because anything that has to agree with where deposits really are -
+ *  e.g. the property-plot seeding script, which must not build on top of
+ *  one - needs the exact same inputs generateChunk gets server-side.
+ *  Still a placeholder: real per-world seeding is a later persistence task. */
+export const WORLD_SEED = 1234;
+export const GEN_VERSION = 1;
+
 /** The world is a fixed grid of chunks. Was 8x8 (matching B5's subscription
  *  radius note), shrunk to 4x4 (2026-10-28) - at MAX_SPEED_MPS's human
  *  walking pace, an 8x8 world made each zone ~1024m across, over 2 minutes

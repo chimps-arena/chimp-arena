@@ -28,6 +28,8 @@ import { Client, Room } from "@colyseus/core";
 import {
   CHUNK_SIZE,
   DIG_RANGE_METERS,
+  GEN_VERSION,
+  WORLD_SEED,
   digDurationSeconds,
   generateChunk,
   inWorldBounds,
@@ -56,8 +58,6 @@ export { MiningRoomState, Player };
  *  reference to a stale entry. */
 const lastMoveAt = new WeakMap<InstanceType<typeof Player>, number>();
 
-const WORLD_SEED = 1234; // placeholder - real per-world seeding is a later (persistence) task.
-const GEN_VERSION = 1;
 
 interface ResolvedDeposit {
   kind: DepositKind;
