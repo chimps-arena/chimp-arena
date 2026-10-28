@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { Connection } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
@@ -29,7 +30,10 @@ export function LandMarket() {
 
   const [properties, setProperties] = useState<LandProperty[]>([]);
   const [loading, setLoading] = useState(true);
-  const [zone, setZone] = useState<string>("all");
+  // Pre-selects whichever zone a ?zone= link arrived with (e.g. from the 3D
+  // world's "view this zone's properties" HUD link) - "all" otherwise.
+  const searchParams = useSearchParams();
+  const [zone, setZone] = useState<string>(() => searchParams.get("zone") || "all");
 
   useEffect(() => {
     let active = true;

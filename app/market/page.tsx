@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { LandMarket } from "@/components/land-market";
 
@@ -23,7 +24,9 @@ export default function MarketPage() {
           locked to Astro Corp forever.
         </p>
       </div>
-      <LandMarket />
+      <Suspense fallback={<div className="card h-56 animate-pulse" />}>
+        <LandMarket />
+      </Suspense>
     </div>
   );
 }
