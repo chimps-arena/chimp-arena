@@ -261,9 +261,12 @@ export default async function DevlogPage({
   return (
     <div className="hud mx-auto flex max-w-6xl flex-col gap-8">
       <PageHeader kicker="Team only · progress" title="Dev log" blurb="The team's to-do list, written updates on what's happening and what's needed, then everything that has shipped.">
-        <form action={lockDevlog}>
-          <button className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">Lock</button>
-        </form>
+        <div className="flex gap-2">
+          <a href="/devlog/stats" className="hud-btn !py-2 !text-[0.7rem]">Stats ▸</a>
+          <form action={lockDevlog}>
+            <button className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">Lock</button>
+          </form>
+        </div>
       </PageHeader>
 
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-6">

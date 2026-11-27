@@ -197,6 +197,11 @@ export default function LegalPage() {
             news on the homepage. We use it solely to send project updates,
             never sell it, and delete it on request.
           </li>
+          <li>
+            <b>Visit counts</b> - we count page views without cookies. Your IP
+            address is not stored for this; only a one-way code that changes
+            every day, so visits can&apos;t be linked across days.
+          </li>
         </ul>
         <P>
           We never ask for, receive, or store your private keys, seed
