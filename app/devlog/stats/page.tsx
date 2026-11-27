@@ -122,7 +122,8 @@ export default async function StatsPage() {
   try {
     const s = await syncChimpIncome(7000);
     if (s.pending) syncNote = `${n(s.pending)} payments still loading from the chain - refresh in a moment.`;
-  } catch {
+  } catch (e) {
+    console.error("stats: chimp income sync failed", e);
     syncNote = "Couldn't reach Solana just now; income shows what was already loaded.";
   }
 
@@ -187,7 +188,7 @@ export default async function StatsPage() {
               <tbody className="mono">
                 {income.months.map((m) => (
                   <tr key={m.month} className="border-t" style={{ borderColor: "var(--hud-edge)" }}>
-                    <td className="py-2 pr-3">{m.month}</td>
+                    <td className="whitespace-nowrap py-2 pr-3">{m.month}</td>
                     {sources.map((s) => <td key={s} className="py-2 pr-3 text-right">{m.bySource[s] ? chimp(m.bySource[s]!) : "-"}</td>)}
                     <td className="py-2 pr-3 text-right font-bold">{chimp(m.game)}</td>
                     <td className="py-2 text-right" style={{ color: "var(--hud-amber)" }}>{sharePct ? chimp((m.game * sharePct) / 100) : "-"}</td>

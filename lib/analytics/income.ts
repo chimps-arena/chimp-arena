@@ -71,11 +71,13 @@ export async function syncChimpIncome(budgetMs = 8000): Promise<{ added: number;
   }
 
   const known = new Set<string>();
-  for (let i = 0; i < sigs.length; i += 500) {
-    const { data } = await db
+  // 100 per lookup: the list goes in the request URL, which has a size cap.
+  for (let i = 0; i < sigs.length; i += 100) {
+    const { data, error } = await db
       .from("chimp_income")
       .select("signature")
-      .in("signature", sigs.slice(i, i + 500).map((s) => s.signature));
+      .in("signature", sigs.slice(i, i + 100).map((s) => s.signature));
+    if (error) throw new Error(error.message);
     for (const r of data ?? []) known.add(r.signature);
   }
   const todo = sigs.filter((s) => !known.has(s.signature));
@@ -95,7 +97,9 @@ export async function syncChimpIncome(budgetMs = 8000): Promise<{ added: number;
         signature: s.signature,
         block_time: new Date((tx.blockTime ?? 0) * 1000).toISOString(),
         source: sourceOfMemo(s.memo),
-        memo: s.memo?.slice(0, 300) ?? null,
+        // Some memos carry raw length bytes (NULs) that Postgres text rejects.
+        // eslint-disable-next-line no-control-regex
+        memo: s.memo?.replace(/[\u0000-\u001f]/g, "").slice(0, 300) ?? null,
         payer,
         amount_base: delta.toString(),
       }];
