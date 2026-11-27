@@ -98,7 +98,6 @@ export async function syncChimpIncome(budgetMs = 8000): Promise<{ added: number;
         block_time: new Date((tx.blockTime ?? 0) * 1000).toISOString(),
         source: sourceOfMemo(s.memo),
         // Some memos carry raw length bytes (NULs) that Postgres text rejects.
-        // eslint-disable-next-line no-control-regex
         memo: s.memo?.replace(/[\u0000-\u001f]/g, "").slice(0, 300) ?? null,
         payer,
         amount_base: delta.toString(),
