@@ -16,7 +16,8 @@ import * as THREE from "three";
 import { STARPORTS } from "@chimp-arena/shared";
 import { nearestWithPrefix, npcPosition } from "./npcs";
 import { ASTROBURGER } from "./astroburger";
-import { CHAPTER_1, CHAPTER_2, CHAPTER_3, chapter1Done, chapter2Done, HIDEOUT, isDone, storyStore } from "./story-state";
+import { CHAPTER_1, CHAPTER_2, CHAPTER_3, CHAPTER_4, chapter1Done, chapter2Done, chapter3Done, HIDEOUT, isDone, storyStore } from "./story-state";
+import { raceTarget, START } from "./grand-prix";
 import { TRIAL_GATE } from "./arena";
 
 type Pos = { x: number; z: number };
@@ -61,6 +62,10 @@ function targetFor(step: string, me: Pos): Pos | null {
     case "ch3-trial":
     case "ch3-champion":
       return TRIAL_GATE;
+    case "ch4-signup":
+    case "ch4-lap":
+    case "ch4-gold":
+      return raceTarget() ?? START;
     default:
       return null;
   }
@@ -69,7 +74,7 @@ function targetFor(step: string, me: Pos): Pos | null {
 function currentStep(): string | null {
   const s = storyStore.get();
   if (!s.intro) return null;
-  const steps = chapter2Done(s) ? CHAPTER_3 : chapter1Done(s) ? CHAPTER_2 : CHAPTER_1;
+  const steps = chapter3Done(s) ? CHAPTER_4 : chapter2Done(s) ? CHAPTER_3 : chapter1Done(s) ? CHAPTER_2 : CHAPTER_1;
   return steps.find((st) => !isDone(s, st.id))?.id ?? null;
 }
 
@@ -101,7 +106,8 @@ function placeMarker(camera: THREE.Camera, size: { width: number; height: number
   const el = markerEl;
   if (!el) return;
   const step = currentStep();
-  const target = step && me ? targetFor(step, me) : null;
+  // During a Grand Prix lap the marker always points at the next gate.
+  const target = raceTarget() ?? (step && me ? targetFor(step, me) : null);
   if (!target || !me) {
     if (el.style.display !== "none") el.style.display = "none";
     return;

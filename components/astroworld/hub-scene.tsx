@@ -72,6 +72,7 @@ import { Astroburger, ASTROBURGER_COVERS } from "./astroburger";
 import { FlightOverlay, Starports, STARPORT_COVERS } from "./starports";
 import { Roadside, ROADSIDE_COVERS } from "./roadside";
 import { WildLandmarks } from "./landmarks";
+import { GrandPrix, RaceHud, trackRacer } from "./grand-prix";
 import { WorldMap } from "./world-map";
 import { audioStore, setMuted, sfx, startAudio } from "./audio";
 import { Story } from "./story";
@@ -772,6 +773,7 @@ function LocalPlayer({
       rawDt,
     );
     trackPlayerForNpcs(s.current.x, s.current.z);
+    trackRacer(s.current.x, s.current.z, mode === "rover");
   });
 
   const getPose = useCallback(() => pose.current, []);
@@ -1293,6 +1295,7 @@ const World3D = memo(function World3D({
       {news && NEWS_SPOTS.map((spot) => <NewsKiosk key={spot.key} news={news} spot={spot} />)}
       <SkyTraffic />
       <Arena />
+      <GrandPrix />
       <ObjectiveTracker getMe={playerPosition} />
       <Astroburger />
       <Starports />
@@ -1632,6 +1635,7 @@ function LiveHud({
 
     {/* arena trial countdown / results */}
     {room && <TrialHud />}
+    {room && <RaceHud />}
 
     {/* story: objective marker + first-visit briefing + chapter tracker */}
     {room && status === "online" && <ObjectiveMarker />}

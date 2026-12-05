@@ -26,10 +26,12 @@ export interface StoryState {
   sponsor: Faction | null;
   /** Best Arena trial score (drones in 60 s). */
   trialBest: number;
+  /** Chapter 4: best Grand Prix lap in ms, 0 = none yet. */
+  raceBest: number;
 }
 
 const KEY = "astroworld:story:v1";
-const FRESH: StoryState = { intro: false, done: [], rep: { astrocorp: 0, hunters: 0, rebels: 0 }, mapTo: null, sponsor: null, trialBest: 0 };
+const FRESH: StoryState = { intro: false, done: [], rep: { astrocorp: 0, hunters: 0, rebels: 0 }, mapTo: null, sponsor: null, trialBest: 0, raceBest: 0 };
 
 function load(): StoryState {
   try {
@@ -157,6 +159,33 @@ export function recordTrial(score: number) {
   set({ ...s, rep, trialBest: best });
   if (score >= TRIAL_PASS) completeStep("ch3-trial");
   if (score >= TRIAL_CHAMPION) completeStep("ch3-champion");
+}
+
+export const chapter3Done = (s: StoryState) => isDone(s, "ch3-champion");
+
+// Chapter 4: the Grand Prix (grand-prix.tsx).
+export const CHAPTER_4: Step[] = [
+  { id: "ch4-signup", title: "Sign up for the Grand Prix", hint: "The start line is on the Belt road, just outside the Core wall. Press E there." },
+  { id: "ch4-lap", title: "Finish a lap", hint: "In your rover (F): the Wreck, the Survey Station, the Crystal Garden, then home. Follow the beams." },
+  { id: "ch4-gold", title: "Win the Grand Prix", hint: "A lap under the gold time. Every lap earns your sponsor's favour." },
+];
+
+/** Gold time for a Grand Prix lap (ms). */
+export const RACE_GOLD_MS = 120_000;
+
+/**
+ * A finished Grand Prix lap: +3 with your sponsor (+2 more for a new best),
+ * and the chapter steps it earns. Like the Arena trials, a repeatable way to
+ * win factions back.
+ */
+export function recordRace(ms: number) {
+  const s = storyStore.get();
+  const better = s.raceBest === 0 || ms < s.raceBest;
+  const rep = { ...s.rep };
+  if (s.sponsor) rep[s.sponsor] = clamp(rep[s.sponsor] + 3 + (better ? 2 : 0));
+  set({ ...s, rep, raceBest: better ? ms : s.raceBest });
+  completeStep("ch4-lap");
+  if (ms <= RACE_GOLD_MS) completeStep("ch4-gold");
 }
 
 /** Tommy's hideout: out in the open ground between the Belt and the Rim. */
