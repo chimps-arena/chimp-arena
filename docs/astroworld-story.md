@@ -73,7 +73,13 @@ You've just landed in the Core. Everyone wants something from you.
    25 makes you a champion. Every trial raises your sponsor's favour (+3, +2
    more for a new best), and so does every fight won inside the Arena (+2).
    This is the repeatable way to win factions back.
-4. **The Grand Prix** (later). The rover racing circuit around the districts.
+4. **The Grand Prix** (in the game now). Astrocorp's Rover Showroom runs the
+   first Astroworld Grand Prix: a timed rover lap of the wild. Start and finish
+   on the Belt road outside the Core wall; checkpoints at the three crater
+   landmarks (the Starliner Wreck, the Grey Expanse Survey Station, the
+   Crystal Garden), each with a sky beam to steer by. Sign up, finish a lap,
+   then win it with a lap under 2:00. Every lap raises your Arena sponsor's
+   favour (+3, +2 more for a new best).
 
 ## Open questions for the founders
 
