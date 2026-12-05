@@ -797,6 +797,52 @@ function LocalPlayer({
 
 /* ============================== buildings ============================== */
 
+/** Lots closer than this get every detail (signs, boards, pedestals, hero builds). */
+const LOT_DETAIL_M = 150;
+/** Lots further than this are hidden: deep in the fog (160-700 m) they're a faint smudge. */
+const LOT_HIDE_M = 520;
+
+/**
+ * Per-lot level of detail, run a few times a second (outside the component:
+ * it mutates three.js objects).
+ *
+ * The world holds ~4,700 objects and three.js recomputes every one's world
+ * matrix each frame, though lots never move. Close lots keep doing that (they
+ * have animated parts: ships hovering, pets, embers). Lots further out are
+ * frozen and refreshed here instead, a few times a second, which also picks
+ * up models that finished loading. Hidden lots cost nothing at all.
+ */
+function updateLotDetail(
+  props: WorldProperty[],
+  places: Map<string, Placement>,
+  cam: THREE.Vector3,
+  groups: Map<string, THREE.Group>,
+  current: { simple: Set<string>; hidden: Set<string> },
+  set: (v: { simple: Set<string>; hidden: Set<string> }) => void,
+) {
+  const simple = new Set<string>();
+  const hidden = new Set<string>();
+  for (const p of props) {
+    const at = places.get(p.id);
+    if (!at) continue;
+    const d = Math.hypot(at.x - cam.x, at.z - cam.z);
+    const g = groups.get(p.id);
+    if (d > LOT_HIDE_M) {
+      hidden.add(p.id);
+      simple.add(p.id);
+    } else if (d > LOT_DETAIL_M) simple.add(p.id);
+    if (!g) continue;
+    g.visible = !hidden.has(p.id);
+    if (d <= LOT_DETAIL_M) g.matrixWorldAutoUpdate = true;
+    else {
+      g.matrixWorldAutoUpdate = false;
+      if (g.visible) g.updateMatrixWorld(true);
+    }
+  }
+  const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((id) => b.has(id));
+  if (!same(simple, current.simple) || !same(hidden, current.hidden)) set({ simple, hidden });
+}
+
 function PropertyField({ props, places }: { props: WorldProperty[]; places: Map<string, Placement> }) {
   const camera = useThree((st) => st.camera);
   // E at the front of any lot opens its property panel.
@@ -806,6 +852,10 @@ function PropertyField({ props, places }: { props: WorldProperty[]; places: Map<
   const [view, setView] = useState<{ near: Set<string>; seen: Set<string> }>({ near: new Set(), seen: new Set() });
   const near = view.near;
   const tick = useRef(0);
+  // Level of detail by distance: full detail close by, the building alone
+  // further out, nothing in the deep fog (see LOT_DETAIL_M / LOT_HIDE_M).
+  const [far, setFar] = useState<{ simple: Set<string>; hidden: Set<string> }>({ simple: new Set(), hidden: new Set() });
+  const lotGroups = useRef(new Map<string, THREE.Group>());
   const accent = useMemo(() => {
     const m = new Map<string, string>(DISTRICTS.map((d) => [d.zone, d.accent]));
     m.set(CORE_ZONE, "#a855f7");
@@ -830,13 +880,31 @@ function PropertyField({ props, places }: { props: WorldProperty[]; places: Map<
     if (next.size !== near.size || [...next].some((id) => !near.has(id))) {
       setView((v) => ({ near: next, seen: [...next].some((id) => !v.seen.has(id)) ? new Set([...v.seen, ...next]) : v.seen }));
     }
+    updateLotDetail(props, places, camera.position, lotGroups.current, far, setFar);
   });
 
   return (
     <>
       {props.map((p) => {
         const at = places.get(p.id);
-        return at ? <Building key={p.id} prop={p} place={at} accent={accent.get(p.zone) ?? "#a855f7"} near={near.has(p.id)} labelMounted={view.seen.has(p.id)} /> : null;
+        return at ? (
+          <group
+            key={p.id}
+            ref={(g) => {
+              if (g) lotGroups.current.set(p.id, g);
+              else lotGroups.current.delete(p.id);
+            }}
+          >
+            <Building
+              prop={p}
+              place={at}
+              accent={accent.get(p.zone) ?? "#a855f7"}
+              near={near.has(p.id)}
+              labelMounted={view.seen.has(p.id)}
+              simple={far.simple.has(p.id)}
+            />
+          </group>
+        ) : null;
       })}
     </>
   );
@@ -1192,6 +1260,9 @@ const World3D = memo(function World3D({
       dpr={[1, 1.6]}
       gl={{ toneMappingExposure: 1.15 }}
       onCreated={({ gl, scene }) => {
+        // Checking every shader for errors forces the browser to finish each
+        // compile on the spot (seconds of stutter while the world loads).
+        gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
         // Dev-only hooks for scripts/astroworld-snapshot.mjs (draw-call stats, perf experiments).
         if (process.env.NODE_ENV !== "production") Object.assign(window, { __awGl: gl, __awScene: scene });
       }}
