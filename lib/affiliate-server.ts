@@ -4,7 +4,7 @@
  * brought in (referrals, migration 0043) and what those wallets bought on
  * first sale (nft_mint_claims, property_mint_claims).
  *
- * Nothing here moves $CHIMP. Approved affiliates are paid inside the
+ * Nothing here moves $CHIMP. Affiliates are paid inside the
  * purchase transaction (lib/affiliate-split.ts, migration 0046) and that
  * shows up here as paidChimp; anything else earned is paid by Astro Corp
  * by hand from these numbers.
@@ -34,7 +34,7 @@ export interface AffiliateSummary {
   sales: number;
   salesChimp: number;
   earnedChimp: number;
-  /** On the approved list, so commissions are paid inside the purchase. */
+  /** Commissions are paid inside the purchase (true unless paused by Astro Corp). */
   approved: boolean;
   /** Already paid on-chain, inside purchase transactions. */
   paidChimp: number;
@@ -49,16 +49,18 @@ function chunks<T>(list: T[], size: number): T[][] {
   return out;
 }
 
-/** Approval + on-chain payouts. Both read as "none" until migration 0046 is run. */
+/** Auto-pay status + on-chain payouts. Both read as "none" until migration 0046 is run. */
 async function payoutState(db: Db, wallet: string): Promise<{ approved: boolean; paidChimp: number }> {
   try {
     const [approved, paid] = await Promise.all([
-      db.from("affiliates").select("wallet").eq("wallet", wallet).eq("approved", true).maybeSingle(),
+      db.from("affiliates").select("approved").eq("wallet", wallet).maybeSingle(),
       db.from("affiliate_splits").select("amount_base").eq("affiliate_wallet", wallet).not("paid_at", "is", null),
     ]);
     const paidBase = (paid.data ?? []).reduce((sum, r) => sum + BigInt(r.amount_base), 0n);
     return {
-      approved: !approved.error && !!approved.data,
+      // Everyone is paid automatically unless Astro Corp has paused them;
+      // an error here means migration 0046 isn't in, so nothing auto-pays.
+      approved: !approved.error && approved.data?.approved !== false,
       paidChimp: Number(paidBase / 10n ** BigInt(CHIMP_DECIMALS - 2)) / 100,
     };
   } catch {
