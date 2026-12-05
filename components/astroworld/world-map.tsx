@@ -7,7 +7,7 @@
  */
 
 import { memo, useEffect, useMemo, useState } from "react";
-import { CORE_RING, CRATERS, DISTRICTS, LOT_SPACING, ROAD_ANGLES, SAFE_RADIUS, STARPORTS, WORLD_RADIUS, type Placement } from "@chimp-arena/shared";
+import { CORE_RING, CRATERS, DISTRICTS, LANDMARKS as WILD_LANDMARKS, LOT_SPACING, ROAD_ANGLES, SAFE_RADIUS, STARPORTS, WORLD_RADIUS, type Placement } from "@chimp-arena/shared";
 import type { WorldProperty } from "./buildings";
 import { NEWS_SPOTS } from "./news";
 import { ASTROBURGER } from "./astroburger";
@@ -132,6 +132,18 @@ const Base = memo(function Base({ props, places }: { props: WorldProperty[]; pla
           <rect x={-8} y={-8} width={16} height={16} rx={3} fill="#3b0a14" stroke="#ef4444" strokeWidth={1.5} />
           <text y={4} textAnchor="middle" fontSize={10}>
             📰
+          </text>
+        </g>
+      ))}
+      {WILD_LANDMARKS.map((l) => (
+        <g key={l.id} transform={`translate(${X(l.x)} ${Z(l.z)})`}>
+          <title>{`${l.name}: ${l.blurb}`}</title>
+          <circle r={12} fill="#0b0812" stroke={l.beam} strokeWidth={2.5} />
+          <text y={5} textAnchor="middle" fontSize={13}>
+            {l.icon}
+          </text>
+          <text y={26} textAnchor="middle" fill={l.beam} fontSize={11} fontWeight={700} paintOrder="stroke" stroke="#0b0812" strokeWidth={3}>
+            {l.name}
           </text>
         </g>
       ))}

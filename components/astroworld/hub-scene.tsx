@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { Callbacks, Client, CloseCode, type Room } from "@colyseus/sdk";
 import {
   arenaCovers,
+  landmarkCovers,
   buildingCover,
   groundHeight,
   terrainBlockedAt,
@@ -70,6 +71,7 @@ import { registerProperties } from "./property-panel";
 import { Astroburger, ASTROBURGER_COVERS } from "./astroburger";
 import { FlightOverlay, Starports, STARPORT_COVERS } from "./starports";
 import { Roadside, ROADSIDE_COVERS } from "./roadside";
+import { WildLandmarks } from "./landmarks";
 import { WorldMap } from "./world-map";
 import { audioStore, setMuted, sfx, startAudio } from "./audio";
 import { Story } from "./story";
@@ -576,7 +578,7 @@ function stepLocal(c: LocalCtx, rawDt: number) {
   if (c.viewRifle) placeViewRifle(c.viewRifle, camera, view === "first" && armed, aiming, poseIn.sinceShot);
   // Dev QA only: window.__awCam = [x, y, z, lookX, lookY, lookZ] pins the camera
   // anywhere, for screenshots of distant districts (scripts/astroworld-snapshot.mjs).
-  const pin = process.env.NODE_ENV !== "production" ? (globalThis as { __awCam?: number[] }).__awCam : undefined;
+  const pin = QA_HOOKS ? (globalThis as { __awCam?: number[] }).__awCam : undefined;
   if (pin) {
     camera.position.set(pin[0], pin[1], pin[2]);
     camera.lookAt(pin[3], pin[4], pin[5]);
@@ -794,6 +796,14 @@ function LocalPlayer({
     </>
   );
 }
+
+/**
+ * QA hooks (camera pin, scene handles) for scripts/astroworld-snapshot.mjs: on
+ * in development, and in a local production build made with
+ * NEXT_PUBLIC_AW_QA=1 (frame rates are only real in production builds).
+ * Never set on Vercel.
+ */
+const QA_HOOKS = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_AW_QA === "1";
 
 /* ============================== buildings ============================== */
 
@@ -1264,7 +1274,7 @@ const World3D = memo(function World3D({
         // compile on the spot (seconds of stutter while the world loads).
         gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
         // Dev-only hooks for scripts/astroworld-snapshot.mjs (draw-call stats, perf experiments).
-        if (process.env.NODE_ENV !== "production") Object.assign(window, { __awGl: gl, __awScene: scene });
+        if (QA_HOOKS) Object.assign(window, { __awGl: gl, __awScene: scene });
       }}
     >
       <color attach="background" args={["#120c2a"]} />
@@ -1287,6 +1297,7 @@ const World3D = memo(function World3D({
       <Astroburger />
       <Starports />
       <Roadside />
+      <WildLandmarks />
       <Effects />
       {/* Halos on neon/lamps that opt in by going brighter than white (desktop only). */}
       <GameBloom />
@@ -1817,6 +1828,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       ...STARPORT_COVERS,
       ...ROADSIDE_COVERS,
       ...arenaCovers(),
+      ...landmarkCovers(),
       ...exchangeColliders(),
       ...props.flatMap((p) => {
         const at = places.get(p.id);
