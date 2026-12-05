@@ -10,6 +10,7 @@
  * y=0, front (the bar) facing +z, scaled to WIDTH across.
  */
 import { useEffect, useMemo, useState } from "react";
+import { useFrame } from "@react-three/fiber";
 import { Billboard } from "@react-three/drei";
 import { HeroModel } from "./hero-model";
 import { CollectionBottles } from "./neon-cantina-bottles";
@@ -270,7 +271,16 @@ const POSTS: { x: number; y: [number, number]; z: number; c: "p" | "c" }[] = [
   { x: -4.62, y: [2.4, 4.2], z: 2.66, c: "p" },
 ];
 
+/** Old neon buzzes: every few seconds the pink tubes dip twice, fast. (Outside the component: it changes a shared material.) */
+const PINK_FULL = PINK_TUBE.color.clone();
+function buzzNeon(t: number) {
+  const p = t % 8.5;
+  const dip = p < 0.07 || (p > 0.16 && p < 0.22) || (p > 4.3 && p < 4.35);
+  PINK_TUBE.color.copy(PINK_FULL).multiplyScalar(dip ? 0.3 : 1);
+}
+
 function NeonTubes() {
+  useFrame(({ clock }) => buzzNeon(clock.elapsedTime));
   return (
     <group>
       {TUBES.map((t, i) => (

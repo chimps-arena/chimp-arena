@@ -285,6 +285,36 @@ const SCRIPTS: Record<string, Script> = {
       { q: "Seen anything good lately?", a: () => "Opening night at the Chimp Club, from the roof. Searchlights, the queue round the rope, Danny turning away a governor. Best shot I've had all year." },
     ],
   },
+  "rare-deezy-chimp": {
+    intro: "Welcome to the Orbital Drift. Food, fuel, stories, all crews welcome. Pull up a stool, just not one of the named ones.",
+    topics: [
+      { q: "Why do the stools have names?", a: () => "Austin, Smile, zee, Omah, davvycole. First crew through the door, back when this was a pipe and a crate. They signed their seats and nobody has dared sand them off." },
+      { q: "What's on the shelves?", a: () => "One bottle for every face in the collection. Commons on the bottom, Rares glowing in the middle, the five One of Ones up top where nobody can reach without asking." },
+      { q: "What should I order?", a: () => "Rim Whiskey if you've had a day. Zero-G Stout if you're staying. Dockburger and Spice Noodles if you're hungry. The kitchen opens with the item shop; for now the menu is for reading." },
+    ],
+  },
+  "std-dan-the-bolt": {
+    intro: "Dan. They call me the Bolt. Been holding up this end of the bar since before the sign worked.",
+    topics: [
+      { q: "Heard anything?", a: () => "Everything, eventually. Sit here long enough and the whole sector walks past. Word is Tommy came through the Belt. Word also is the neon's due a service. Watch it: it buzzes." },
+      { q: "Best seat in the house?", a: () => "Second from the right. Don't tell Omah." },
+    ],
+  },
+  "rare-eva": {
+    intro: "Good evening. Eva. Welcome to the Gravity Well. Good drinks, bolder apes. Mind the lamps, they like to sway.",
+    topics: [
+      { q: "What's special here?", a: () => "The ring. Eight lamps over the bar, a different colour in each, and not one of them hangs straight. People say it's the station's gravity. I say it's the atmosphere." },
+      { q: "What do you serve?", a: () => "Zero-G drinks. Orbit Ale, Nebula Tonic, Astro Rum, Lunar Brew and Chimp Fizz, in a round flask so nothing floats off. The bar opens properly with the item shop." },
+      { q: "And the lounge?", a: () => "Red booths along the window, mirror balls overhead, same planet, different people. It's the quiet bar. The loud one is across the plaza with a rope out front." },
+    ],
+  },
+  "std-pompus-the-first": {
+    intro: "Pompus. The First. There is no Second. I take the booth by the window and I do not share it.",
+    topics: [
+      { q: "Why this bar?", a: () => "A gentleman requires a round bar, a quiet lamp and a view of the planet. The Cantina has stools with other people's names on them. Unthinkable." },
+      { q: "Any advice?", a: () => "Own something. A stall, a loft, a claim in the Belt. A chimp with a property has a name on a board, and a chimp with a name on a board gets the good booth." },
+    ],
+  },
   "std-techno-left-the-building": {
     intro: "Techno, comms. Every signal in Astroworld bounces off a tower like this one.",
     topics: [

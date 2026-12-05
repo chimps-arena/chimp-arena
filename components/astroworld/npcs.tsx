@@ -215,6 +215,45 @@ export function npcSpecs(props: WorldProperty[], places: Map<string, Placement>)
       phase: 3.5,
     });
   }
+  // The two Core bars: a host and a regular outside each (see neon-cantina.tsx, gravity-well-lounge.tsx).
+  const cantina = places.get("core-nc4");
+  if (cantina) {
+    out.push({
+      key: "cantina-host",
+      characterId: "rare-deezy-chimp",
+      role: "Orbital Drift · Host",
+      route: { kind: "line", a: atLot(cantina, [-3.6, 5.5]), b: atLot(cantina, [2.4, 5.8]), pause: 8 },
+      speed: 1.0,
+      phase: 0.5,
+    });
+    out.push({
+      key: "cantina-regular",
+      characterId: "std-dan-the-bolt",
+      role: "Orbital Drift · Regular",
+      route: { kind: "line", a: atLot(cantina, [3.4, 6.7]), b: atLot(cantina, [5.4, 5.5]), pause: 11 },
+      speed: 0.9,
+      phase: 4,
+    });
+  }
+  const lounge = places.get("core-gravity-well");
+  if (lounge) {
+    out.push({
+      key: "lounge-hostess",
+      characterId: "rare-eva",
+      role: "Gravity Well Lounge · Hostess",
+      route: { kind: "line", a: atLot(lounge, [-4.6, 5.2]), b: atLot(lounge, [-0.8, 5.6]), pause: 9 },
+      speed: 0.9,
+      phase: 2,
+    });
+    out.push({
+      key: "lounge-regular",
+      characterId: "std-pompus-the-first",
+      role: "Gravity Well Lounge · Regular",
+      route: { kind: "line", a: atLot(lounge, [1.2, 6.3]), b: atLot(lounge, [4.6, 5.8]), pause: 10 },
+      speed: 0.9,
+      phase: 6,
+    });
+  }
   return out;
 }
 

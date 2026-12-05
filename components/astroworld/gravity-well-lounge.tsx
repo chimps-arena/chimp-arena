@@ -209,6 +209,32 @@ function BarrelStools() {
   );
 }
 
+/* -------------------------------- mirror balls -------------------------------- */
+
+const MIRROR = new THREE.MeshStandardMaterial({ color: "#dfe3ff", metalness: 1, roughness: 0.12, flatShading: true, envMapIntensity: 2.2 });
+const BALLS: [number, number, number, number][] = [[2.2, 3.25, 0.7, 0.3], [4.1, 3.35, -0.3, 0.24]];
+/** Two mirror balls turning over the lounge, like the ones in the art's window. */
+function MirrorBalls() {
+  const balls = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame((_, dt) => {
+    balls.current.forEach((b, i) => { if (b) b.rotation.y += dt * (i ? -0.5 : 0.7); });
+  });
+  return (
+    <group>
+      {BALLS.map(([x, y, z, r], i) => (
+        <group key={i} position={[x, y, z]}>
+          <mesh position={[0, r + 0.2, 0]} material={CHAIN}>
+            <cylinderGeometry args={[0.006, 0.006, 0.4, 4]} />
+          </mesh>
+          <mesh ref={(m) => { balls.current[i] = m; }} material={MIRROR}>
+            <icosahedronGeometry args={[r, 2]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function Overlay({ spot, map, glow = 1.3 }: { spot: Spot; map: THREE.Texture; glow?: number }) {
   return (
     <mesh position={spot.at} rotation={[0, spot.ry ?? 0, 0]} renderOrder={2}>
@@ -257,6 +283,7 @@ export function GravityWellLounge({ signs = true }: { signs?: boolean }) {
       <BarrelStools />
       <BackBar />
       <OrbRing />
+      <MirrorBalls />
       {m && (
         <>
           <Overlay spot={LAYOUT.main} map={m.main} />
