@@ -4,9 +4,10 @@
  * brought in (referrals, migration 0043) and what those wallets bought on
  * first sale (nft_mint_claims, property_mint_claims).
  *
- * Nothing here moves $CHIMP. During the closed beta Astro Corp pays
- * commissions by hand from these numbers; the purchase transactions
- * themselves are unchanged.
+ * Nothing here moves $CHIMP. Approved affiliates are paid inside the
+ * purchase transaction (lib/affiliate-split.ts, migration 0046) and that
+ * shows up here as paidChimp; anything else earned is paid by Astro Corp
+ * by hand from these numbers.
  */
 import type { supabaseAdmin } from "@/lib/supabase/server";
 import { CHIMP_DECIMALS, mintPriceBaseAt } from "@/lib/chain/mint-config";
@@ -33,6 +34,10 @@ export interface AffiliateSummary {
   sales: number;
   salesChimp: number;
   earnedChimp: number;
+  /** On the approved list, so commissions are paid inside the purchase. */
+  approved: boolean;
+  /** Already paid on-chain, inside purchase transactions. */
+  paidChimp: number;
   recent: AffiliateSale[];
 }
 
@@ -42,6 +47,23 @@ function chunks<T>(list: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
   return out;
+}
+
+/** Approval + on-chain payouts. Both read as "none" until migration 0046 is run. */
+async function payoutState(db: Db, wallet: string): Promise<{ approved: boolean; paidChimp: number }> {
+  try {
+    const [approved, paid] = await Promise.all([
+      db.from("affiliates").select("wallet").eq("wallet", wallet).eq("approved", true).maybeSingle(),
+      db.from("affiliate_splits").select("amount_base").eq("affiliate_wallet", wallet).not("paid_at", "is", null),
+    ]);
+    const paidBase = (paid.data ?? []).reduce((sum, r) => sum + BigInt(r.amount_base), 0n);
+    return {
+      approved: !approved.error && !!approved.data,
+      paidChimp: Number(paidBase / 10n ** BigInt(CHIMP_DECIMALS - 2)) / 100,
+    };
+  } catch {
+    return { approved: false, paidChimp: 0 };
+  }
 }
 
 export async function affiliateSummary(db: Db, wallet: string): Promise<AffiliateSummary> {
@@ -111,6 +133,7 @@ export async function affiliateSummary(db: Db, wallet: string): Promise<Affiliat
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
   return {
+    ...(await payoutState(db, wallet)),
     ratePercent: AFFILIATE_BASIS_POINTS / 100,
     referred: since.size,
     buyers: new Set(counted.map((s) => s.wallet)).size,

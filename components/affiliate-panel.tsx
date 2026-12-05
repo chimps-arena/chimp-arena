@@ -46,12 +46,19 @@ export function AffiliatePanel({ refCode }: { refCode: string | null }) {
   const tiles = [
     { label: "Pilots referred", value: data ? data.referred.toLocaleString() : "…" },
     { label: "Buyers", value: data ? data.buyers.toLocaleString() : "…" },
-    { label: "Sales", value: data ? data.sales.toLocaleString() : "…" },
+    { label: "Paid to wallet", value: data ? chimp(data.paidChimp) : "…" },
   ];
+  const rate = data?.ratePercent ?? 10;
+  const blurb = data?.approved
+    ? `You earn ${rate}% when a pilot you brought in buys an Astrochimp or a property. It lands in your wallet in the same transaction as their purchase.`
+    : `You earn ${rate}% when a pilot you brought in buys an Astrochimp or a property. During the beta, Astro Corp checks and pays commissions by hand.`;
 
   return (
     <section className="flex flex-col gap-4">
-      <SectionHeader title="Affiliate" aside={data ? `${data.ratePercent}% of first sales` : undefined} />
+      <SectionHeader
+        title="Affiliate"
+        aside={data ? `${data.sales.toLocaleString()} sales · ${data.ratePercent}% each${data.approved ? " · auto-pay on" : ""}` : undefined}
+      />
 
       <div className="hud-panel flex flex-col gap-4 p-5" style={tint("var(--hud-amber)")}>
         <div className="flex items-center justify-between">
@@ -62,8 +69,7 @@ export function AffiliatePanel({ refCode }: { refCode: string | null }) {
           {error ? "—" : data ? chimp(data.earnedChimp) : "…"}
         </div>
         <p className="text-xs text-muted">
-          {error ??
-            `You earn ${data?.ratePercent ?? 10}% when a pilot you brought in buys an Astrochimp or a property. During the beta, Astro Corp checks and pays commissions by hand.`}
+          {error ?? blurb}
         </p>
 
         <div className="grid grid-cols-3 gap-3">

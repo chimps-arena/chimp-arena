@@ -1,17 +1,12 @@
 import { NextResponse, after } from "next/server";
-import { Connection, PublicKey, clusterApiUrl } from "@solana/web3.js";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { Connection, clusterApiUrl } from "@solana/web3.js";
 import { PUBLIC_ENV } from "@/lib/env";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { moveIntoCollection } from "@/lib/chain/collection-join";
 import { verifyCreatedAsset } from "@/lib/chain/verify-created-asset";
 import { settleDraws } from "@/lib/chain/milestone";
-import {
-  ASTRO_CORP_WALLET,
-  ASTROCHIMPS_COLLECTION,
-  CHIMP_MINT,
-  mintPriceBaseAt,
-} from "@/lib/chain/mint-config";
+import { checkPayment, markAffiliatePaid, stagedAffiliateSplit } from "@/lib/affiliate-split";
+import { ASTROCHIMPS_COLLECTION, mintPriceBaseAt } from "@/lib/chain/mint-config";
 
 export const runtime = "nodejs";
 
@@ -95,25 +90,17 @@ export async function POST(req: Request) {
   // The buyer's browser holds every key that signed this transaction, so
   // nothing in it is trusted: re-verify the real payment and the staged
   // asset both appear in it, then (below) that the NFT is the staged one.
-  const mint = new PublicKey(CHIMP_MINT);
-  const buyerPk = new PublicKey(wallet);
-  const buyerAta = getAssociatedTokenAddressSync(mint, buyerPk).toBase58();
-  const astroAta = getAssociatedTokenAddressSync(mint, new PublicKey(ASTRO_CORP_WALLET)).toBase58();
-
+  // Paid in full to Astro Corp, or - only if prepare staged an affiliate
+  // split for this exact NFT - 90% to Astro Corp and 10% to that affiliate.
   const requiredPrice = mintPriceBaseAt(pending.created_at);
-  const paidEnough = tx.transaction.message.instructions.some((ix) => {
-    if (!("parsed" in ix) || ix.program !== "spl-token") return false;
-    const parsed = ix.parsed as { type?: string; info?: Record<string, unknown> };
-    if (parsed.type !== "transfer" && parsed.type !== "transferChecked") return false;
-    const info = parsed.info ?? {};
-    if (info.destination !== astroAta || info.source !== buyerAta) return false;
-    const raw = BigInt(
-      (info.tokenAmount as { amount?: string } | undefined)?.amount ??
-        (info.amount as string | undefined) ??
-        "0",
-    );
-    return raw >= requiredPrice;
-  });
+  const split = await stagedAffiliateSplit(db, pending.asset_address);
+  let paidEnough = false;
+  let affiliatePaid = false;
+  try {
+    ({ paid: paidEnough, affiliatePaid } = checkPayment(tx, wallet, requiredPrice, split));
+  } catch {
+    return NextResponse.json({ error: "bad wallet" }, { status: 400 });
+  }
   const assetCreated = tx.transaction.message.accountKeys.some(
     (k) => k.pubkey.toBase58() === pending.asset_address,
   );
@@ -162,6 +149,7 @@ export async function POST(req: Request) {
   }
 
   await db.from("pending_chimp_mints").delete().eq("wallet", wallet);
+  if (affiliatePaid) await markAffiliatePaid(db, pending.asset_address, signature);
 
   // Every mint must land in the collection for the 3% resale royalty to
   // apply; failure never unwinds the mint (already final), it's surfaced

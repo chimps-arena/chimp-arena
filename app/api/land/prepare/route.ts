@@ -8,6 +8,7 @@ import { chainEndpoint } from "@/lib/chain/connection";
 import { mintDelegateUmi } from "@/lib/chain/mint-delegate";
 import { delegateHealth } from "@/lib/chain/delegate-health";
 import { SimulationFailed, walletReadyTransaction } from "@/lib/chain/wallet-ready-tx";
+import { stageAffiliateSplit } from "@/lib/affiliate-split";
 import { ASTRO_CORP_WALLET, CHIMP_DECIMALS, CHIMP_MINT } from "@/lib/chain/mint-config";
 import { PROPERTIES_COLLECTION, propertyMintMemo } from "@/lib/chain/property-mint-config";
 import {
@@ -139,6 +140,30 @@ export async function POST(req: Request) {
     const priceBase = BigInt(property.price_chimp) * 10n ** BigInt(CHIMP_DECIMALS);
     const bh = await umi.rpc.getLatestBlockhash({ commitment: "confirmed" });
 
+    // Same affiliate split as app/api/mint/prepare (lib/affiliate-split.ts).
+    const split = await stageAffiliateSplit(db, umi, {
+      buyer: wallet,
+      assetAddress,
+      kind: "property",
+      priceBase,
+    });
+    let payment = transferTokens(umi, {
+      source: buyerAta,
+      destination: astroAta,
+      authority: buyerSigner,
+      amount: priceBase - (split?.amountBase ?? 0n),
+    });
+    if (split) {
+      payment = payment.add(
+        transferTokens(umi, {
+          source: buyerAta,
+          destination: findAssociatedTokenPda(umi, { mint, owner: umiPublicKey(split.wallet) }),
+          authority: buyerSigner,
+          amount: split.amountBase,
+        }),
+      );
+    }
+
     // Reserved properties (Founders Club, Devs Block, Marketing Station) are
     // frozen permanently at creation, authority locked to None - the plugin
     // can only be added at creation, and still allows the collection move
@@ -149,12 +174,7 @@ export async function POST(req: Request) {
 
     const transaction = await walletReadyTransaction(
       umi,
-      transferTokens(umi, {
-        source: buyerAta,
-        destination: astroAta,
-        authority: buyerSigner,
-        amount: priceBase,
-      })
+      payment
         .add(addMemo(umi, { memo: propertyMintMemo(propertyId, wallet) }))
         .add(
           createCoreAsset(umi, {

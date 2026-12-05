@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { mintDelegateUmi } from "@/lib/chain/mint-delegate";
 import { delegateHealth } from "@/lib/chain/delegate-health";
 import { SimulationFailed, walletReadyTransaction } from "@/lib/chain/wallet-ready-tx";
+import { stageAffiliateSplit } from "@/lib/affiliate-split";
 import {
   ASTRO_CORP_WALLET,
   ASTROCHIMPS_COLLECTION,
@@ -159,12 +160,33 @@ export async function POST(req: Request) {
     const astroAta = findAssociatedTokenPda(umi, { mint, owner: umiPublicKey(ASTRO_CORP_WALLET) });
     const bh = await umi.rpc.getLatestBlockhash({ commitment: "confirmed" });
 
+    // An approved affiliate who brought this buyer in gets their 10% in
+    // this same transaction; otherwise Astro Corp is paid in full
+    // (lib/affiliate-split.ts). The buyer pays the same total either way.
+    const split = await stageAffiliateSplit(db, umi, {
+      buyer: wallet,
+      assetAddress,
+      kind: "chimp",
+      priceBase: MINT_PRICE_BASE,
+    });
+
     let builder = transferTokens(umi, {
       source: buyerAta,
       destination: astroAta,
       authority: buyerSigner,
-      amount: MINT_PRICE_BASE,
-    }).add(addMemo(umi, { memo: mintMemo(wallet) }));
+      amount: MINT_PRICE_BASE - (split?.amountBase ?? 0n),
+    });
+    if (split) {
+      builder = builder.add(
+        transferTokens(umi, {
+          source: buyerAta,
+          destination: findAssociatedTokenPda(umi, { mint, owner: umiPublicKey(split.wallet) }),
+          authority: buyerSigner,
+          amount: split.amountBase,
+        }),
+      );
+    }
+    builder = builder.add(addMemo(umi, { memo: mintMemo(wallet) }));
 
     builder = builder.add(
       createCoreAsset(umi, {
