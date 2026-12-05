@@ -153,6 +153,22 @@ export default function BankPage() {
 
       {!isGuest && <AffiliatePanel refCode={me.growth?.refCode ?? null} />}
 
+      {isGuest && (
+        <section className="flex flex-col gap-4">
+          <SectionHeader title="Affiliate" aside="10% of first sales" />
+          <div className="hud-panel flex flex-col gap-3 p-5" style={tint("var(--hud-amber)")}>
+            <span className="hud-label">Earn ${TOKEN_SYMBOL} for bringing in pilots</span>
+            <p className="text-sm text-muted">
+              Connect a wallet to get your affiliate link. You earn 10% when a pilot you brought in buys an
+              Astrochimp or a property, paid straight to your wallet. Guest accounts can&apos;t be paid.
+            </p>
+            <div>
+              <WalletConnect redirectTo="/bank" />
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="flex flex-col gap-4">
         <SectionHeader title="Ore hold" />
         <div className="grid grid-cols-3 gap-3 sm:gap-4">
