@@ -75,7 +75,7 @@ export async function finalizePropertyPurchase(
   // prepare staged an affiliate split for this NFT, 90% to Astro Corp plus
   // 10% to that affiliate also counts (lib/affiliate-split.ts).
   const priceBase = BigInt(property.price_chimp) * 10n ** BigInt(CHIMP_DECIMALS);
-  const split = await stagedAffiliateSplit(db, assetAddress);
+  const split = await stagedAffiliateSplit(db, { assetAddress, buyer: wallet, kind: "property", signature });
   let paidEnough = false;
   let affiliatePaid = false;
   try {
