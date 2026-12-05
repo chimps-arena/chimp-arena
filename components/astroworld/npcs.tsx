@@ -163,6 +163,18 @@ export function npcSpecs(props: WorldProperty[], places: Map<string, Placement>)
       phase: 5,
     });
   }
+  // Loft L09: its resident, out front by the foot of the stairs (see loft-l09.tsx).
+  const loft = places.get("core-l09");
+  if (loft) {
+    out.push({
+      key: "loft-resident",
+      characterId: "std-alisa",
+      role: "Loft L09 · Resident",
+      route: { kind: "line", a: atLot(loft, [-4.2, 6.6]), b: atLot(loft, [-0.6, 6.9]), pause: 9 },
+      speed: 0.9,
+      phase: 1.5,
+    });
+  }
   return out;
 }
 

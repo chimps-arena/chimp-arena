@@ -22,6 +22,7 @@ import { ModelErrorBoundary } from "./model-error-boundary";
 import { NeonCantina } from "./neon-cantina";
 import { GravityWellLounge } from "./gravity-well-lounge";
 import { FoundersClub } from "./founders-club";
+import { LoftL09 } from "./loft-l09";
 import { NearLabel } from "./items";
 import { ToolStand, toolFor, TOOLS, WeaponRack } from "./gear";
 import { DockedShip, dockedShipFor } from "./vehicles";
@@ -481,6 +482,7 @@ const HERO_BUILDINGS: Partial<Record<string, () => ReactNode>> = {
   "core-nc4": () => <NeonCantina />, // Neon Cantina, "Orbital Drift"
   "core-gravity-well": () => <GravityWellLounge />, // Gravity Well Lounge, "Chimp Arena Cantina"
   "core-founders-club-2": () => <FoundersClub />, // Founders Club II, "Chimp Club"
+  "core-l09": () => <LoftL09 />, // Loft L09, a home on a raised deck
 };
 
 // Exterior pilot for The Foundry in The Belt. The other Foundry lots keep their code archetype.
@@ -592,6 +594,7 @@ export const Building = memo(function Building({
   accent,
   near,
   labelMounted,
+  simple = false,
 }: {
   prop: WorldProperty;
   place: Placement;
@@ -600,6 +603,8 @@ export const Building = memo(function Building({
   near: boolean;
   /** Sign has been shown before: keep it mounted (hidden when far) instead of remounting. */
   labelMounted: boolean;
+  /** Far away: the building alone. Hero builds swap to their simple stand-in (kept loaded, hidden). */
+  simple?: boolean;
 }) {
   const arch = ARCHES[prop.type] ?? storefront(5, accent);
   const code = useMemo(() => arch(accent), [arch, accent]);
@@ -608,9 +613,14 @@ export const Building = memo(function Building({
   // Hero build or team model when there is one; the code archetype stands in while it loads.
   // A model that fails to download falls back to the code building instead of crashing the game.
   const body = hero ? (
-    <ModelErrorBoundary fallback={code} what={`building model (${prop.id})`}>
-      <Suspense fallback={code}>{hero()}</Suspense>
-    </ModelErrorBoundary>
+    <>
+      <group visible={!simple}>
+        <ModelErrorBoundary fallback={code} what={`building model (${prop.id})`}>
+          <Suspense fallback={code}>{hero()}</Suspense>
+        </ModelErrorBoundary>
+      </group>
+      {simple && code}
+    </>
   ) : pieces ? (
     <ModelErrorBoundary fallback={code} what={`building model (${prop.id})`}>
       <Suspense fallback={code}>
@@ -630,7 +640,7 @@ export const Building = memo(function Building({
       <group position={[0, 0, -1.5]}>{body}</group>
       {/* art billboard at the front edge of the lot */}
       {/* On hero lots the board stands at the corner, clear of the building's own frontage. */}
-      <group position={hero ? [6.6, 3.9, 6.7] : [4, 3.9, 6.2]} rotation={[0, hero ? -0.7 : -0.25, 0]}>
+      <group position={hero ? [6.6, 3.9, 6.7] : [4, 3.9, 6.2]} rotation={[0, hero ? -0.7 : -0.25, 0]} visible={!simple}>
         {near && prop.image ? <ArtBoard url={prop.image} accent={accent} /> : <B m={M.frame} p={[0, 0, 0]} s={[4.8, 3.6, 0.1]} />}
       </group>
       {/* what this property produces, on a pedestal at the front of the lot (a corner on hero lots, clear of the frontage) */}
@@ -662,7 +672,7 @@ export const Building = memo(function Building({
       {!hero && prop.zone === "Astroworld Core" && <CoreNeon />}
       {/* the property's own name board at the front corner (hero builds carry their own signage) */}
       {!hero && (
-        <group position={[-4.4, 0, 6.4]} rotation={[0, 0.2, 0]}>
+        <group position={[-4.4, 0, 6.4]} rotation={[0, 0.2, 0]} visible={!simple}>
           <NameBoard id={prop.id} name={prop.name} zone={prop.zone} type={prop.type} accent={accent} near={near} />
         </group>
       )}

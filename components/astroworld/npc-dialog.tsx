@@ -247,6 +247,14 @@ const SCRIPTS: Record<string, Script> = {
       { q: "What's inside?", a: () => "Gold, glass and a chandelier the size of a rover. A bar along the back with a bottle for every face in the collection. Go and look through the doors; Danny doesn't charge for looking." },
     ],
   },
+  "std-alisa": {
+    intro: "Hi! Alisa. That's my place up there, Loft L09. Mind the stairs, the third one from the top sings.",
+    topics: [
+      { q: "You live in the Core?", a: () => "Best spot in it. Up on the deck you're above the noise, the lights go on at dusk, and the view runs clear across the plaza to the tower. A loft is a property like the bars and the club, just one somebody sleeps in." },
+      { q: "Whose cat is that?", a: () => "Nobody's. Astrokitty moved onto the terrace one night and has been supervising ever since. Don't tell her the rug isn't hers." },
+      { q: "Where should I go tonight?", a: () => "Depends on the mood. Loud: the Chimp Club, if Danny likes your face. Easy: the Gravity Well, under the lamps. Stories: the Neon Cantina, any stool but the named ones." },
+    ],
+  },
   "std-techno-left-the-building": {
     intro: "Techno, comms. Every signal in Astroworld bounces off a tower like this one.",
     topics: [
