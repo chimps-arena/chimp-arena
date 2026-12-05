@@ -3,9 +3,10 @@
 import { Suspense, useEffect } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
-import type * as THREE from "three";
+import * as THREE from "three";
 import { NeonCantina } from "./neon-cantina";
 import { GravityWellLounge } from "./gravity-well-lounge";
+import { FoundersClub } from "./founders-club";
 import { Bloom } from "./bloom";
 
 /**
@@ -14,7 +15,17 @@ import { Bloom } from "./bloom";
  */
 function CamPin() {
   const { camera, controls, scene } = useThree();
-  useEffect(() => void ((globalThis as { __mpScene?: unknown }).__mpScene = scene), [scene]);
+  useEffect(() => {
+    const g = globalThis as { __mpScene?: unknown; __mpProbe?: unknown };
+    g.__mpScene = scene;
+    // Dev QA: __mpProbe([x,y,z],[dx,dy,dz]) casts a ray and returns where it first hits the model
+    // (metres, model space when ?ry is 0). Used to measure where signs and props go.
+    g.__mpProbe = (o: number[], d: number[]) => {
+      const ray = new THREE.Raycaster(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize());
+      const hit = ray.intersectObjects(scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && !(h.object.type === "GridHelper"));
+      return hit ? [hit.point.x, hit.point.y, hit.point.z].map((v) => +v.toFixed(2)) : null;
+    };
+  }, [scene]);
   useEffect(() => {
     const id = setInterval(() => {
       const p = (globalThis as { __mpCam?: number[] }).__mpCam;
@@ -60,10 +71,13 @@ export function ModelPreview() {
           <Lightformer form="ring" intensity={3} color="#a855f7" scale={40} position={[0, 80, 0]} rotation-x={Math.PI / 2} />
           <Lightformer form="rect" intensity={0.6} color="#2b1d5c" scale={[400, 400, 1]} position={[0, -10, 0]} rotation-x={-Math.PI / 2} />
         </Environment>
+        {/* ?ry=-90 turns the model (degrees) so a side facade faces the camera for measuring. */}
+        <group rotation={[0, (Number(q.get("ry") ?? 0) * Math.PI) / 180, 0]}>
         <Suspense fallback={null}>
-          {/* ?m=gravity shows Gravity Well Lounge; default is the Neon Cantina. */}
-          {q.get("m") === "gravity" ? <GravityWellLounge signs={q.get("signs") !== "0"} /> : <NeonCantina signs={q.get("signs") !== "0"} />}
+          {/* ?m=gravity: Gravity Well Lounge; ?m=founders: Founders Club II; default: Neon Cantina. */}
+          {q.get("m") === "gravity" ? <GravityWellLounge signs={q.get("signs") !== "0"} /> : q.get("m") === "founders" ? <FoundersClub signs={q.get("signs") !== "0"} /> : <NeonCantina signs={q.get("signs") !== "0"} />}
         </Suspense>
+        </group>
         {grid && (
           <>
             {/* 1 m grid on the front plane (z = 0) and the ground. */}

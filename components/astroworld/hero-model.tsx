@@ -12,13 +12,17 @@ import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 
-/** `tone` darkens the model's colours (1 = as delivered); the NFT art is darker and moodier than Meshy's output. */
-export function HeroModel({ url, width = 12, tone = 0.88 }: { url: string; width?: number; tone?: number }) {
+/**
+ * `tone` darkens the model's colours (1 = as delivered); the NFT art is darker and moodier than Meshy's output.
+ * `span`: "x" scales the model's width to `width`; "max" scales its longer side (x or z), for deep buildings.
+ */
+export function HeroModel({ url, width = 12, tone = 0.88, span = "x" }: { url: string; width?: number; tone?: number; span?: "x" | "max" }) {
   const { scene } = useGLTF(url, false, true);
   const model = useMemo(() => {
     const s = scene.clone(true);
     const box = new THREE.Box3().setFromObject(s);
-    const k = width / box.getSize(new THREE.Vector3()).x;
+    const size = box.getSize(new THREE.Vector3());
+    const k = width / (span === "max" ? Math.max(size.x, size.z) : size.x);
     s.scale.setScalar(k);
     const c = box.getCenter(new THREE.Vector3());
     s.position.set(-c.x * k, -box.min.y * k, -c.z * k);
@@ -40,6 +44,6 @@ export function HeroModel({ url, width = 12, tone = 0.88 }: { url: string; width
       mesh.material = m;
     });
     return s;
-  }, [scene, width, tone]);
+  }, [scene, width, tone, span]);
   return <primitive object={model} />;
 }

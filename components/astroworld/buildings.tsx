@@ -21,6 +21,7 @@ import { CoreNeon } from "./core-neon";
 import { ModelErrorBoundary } from "./model-error-boundary";
 import { NeonCantina } from "./neon-cantina";
 import { GravityWellLounge } from "./gravity-well-lounge";
+import { FoundersClub } from "./founders-club";
 import { NearLabel } from "./items";
 import { ToolStand, toolFor, TOOLS, WeaponRack } from "./gear";
 import { DockedShip, dockedShipFor } from "./vehicles";
@@ -479,6 +480,7 @@ function pick<T>(list: T[], key: string): T {
 const HERO_BUILDINGS: Partial<Record<string, () => ReactNode>> = {
   "core-nc4": () => <NeonCantina />, // Neon Cantina, "Orbital Drift"
   "core-gravity-well": () => <GravityWellLounge />, // Gravity Well Lounge, "Chimp Arena Cantina"
+  "core-founders-club-2": () => <FoundersClub />, // Founders Club II, "Chimp Club"
 };
 
 // Exterior pilot for The Foundry in The Belt. The other Foundry lots keep their code archetype.
@@ -627,7 +629,8 @@ export const Building = memo(function Building({
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 6.95]} geometry={G.plane} scale={[14, 0.12, 1]} material={glow(accent)} />
       <group position={[0, 0, -1.5]}>{body}</group>
       {/* art billboard at the front edge of the lot */}
-      <group position={[4, 3.9, 6.2]} rotation={[0, -0.25, 0]}>
+      {/* On hero lots the board stands at the corner, clear of the building's own frontage. */}
+      <group position={hero ? [6.6, 3.9, 6.7] : [4, 3.9, 6.2]} rotation={[0, hero ? -0.7 : -0.25, 0]}>
         {near && prop.image ? <ArtBoard url={prop.image} accent={accent} /> : <B m={M.frame} p={[0, 0, 0]} s={[4.8, 3.6, 0.1]} />}
       </group>
       {/* what this property produces, on a pedestal at the front of the lot (a corner on hero lots, clear of the frontage) */}

@@ -109,7 +109,8 @@ if (fromArt) {
   // 1. NFT painting -> the building alone on a plain background.
   // Use the property's own NFT art (--art-file); public/properties/<type>.png is only a generic stand-in.
   const art = flag("--art-file", `public/properties/${type}.png`);
-  if (!existsSync(art)) throw new Error(`no NFT art at ${art}`);
+  // Only needed for the first run; later runs reuse the saved concept task.
+  if (!state.concept && !existsSync(art)) throw new Error(`no NFT art at ${art}`);
   // --prompt replaces the whole concept prompt (for faithful, property-specific briefs).
   state.prompt ??= flag("--prompt") ??
     `From this painting, draw ONLY the ${type} building itself as a standalone 3D game asset concept, ` +
