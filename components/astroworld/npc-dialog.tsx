@@ -225,6 +225,28 @@ const SCRIPTS: Record<string, Script> = {
       { q: "Heard any news?", a: () => "Read Astro-News at the stand by the Rover Showroom. Sector 7 is crawling with Astrocorp security, and nobody's seen Kill Boy Tommy in days." },
     ],
   },
+  "std-big-time-danny": {
+    intro: "Evening. Chimp Club. Music, people, culture, in that order. Name's Danny. I decide who the rope opens for.",
+    topics: [
+      { q: "Can I come in?", a: () => "Not tonight. The floor is being finished and the owner wants it perfect. Look through the doors all you like: chandeliers are lit, the bar is stocked. When it opens, you'll hear it from the plaza." },
+      { q: "What is this place?", a: () => "The best address in the Core. One building, two entrances, and a rope line that has turned away sector governors. It's a property like any other on the market: somebody owns it, and it shows their name out front." },
+      { q: "Who gets past the rope?", a: () => "Members, their guests, and anybody who walks up like they belong. That last group is smaller than they think." },
+    ],
+  },
+  "rare-lucian": {
+    intro: "Lucian. You'll forgive me if I don't get up; I'm not sitting down. Waiting on the doors, same as you.",
+    topics: [
+      { q: "Is it worth the wait?", a: () => "Listen. Hear that through the glass? When the room is full you feel the bass in the steps. There is nowhere else in the Core worth dressing for." },
+      { q: "Any advice for a newcomer?", a: () => "See the city first. The Neon Cantina for stories, the Gravity Well for a quiet drink under the lamps, and this place when you want to be seen. And read the name boards: every lot belongs to somebody." },
+    ],
+  },
+  "rare-aria": {
+    intro: "Oh, hello. Aria. I'm on the list, I'm simply early. It happens to the best of us.",
+    topics: [
+      { q: "Why the side entrance?", a: () => "The front is for arriving. The side is for people who would rather not be photographed arriving. Tonight I'm practising both." },
+      { q: "What's inside?", a: () => "Gold, glass and a chandelier the size of a rover. A bar along the back with a bottle for every face in the collection. Go and look through the doors; Danny doesn't charge for looking." },
+    ],
+  },
   "std-techno-left-the-building": {
     intro: "Techno, comms. Every signal in Astroworld bounces off a tower like this one.",
     topics: [

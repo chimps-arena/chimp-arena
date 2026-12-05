@@ -134,6 +134,35 @@ export function npcSpecs(props: WorldProperty[], places: Map<string, Placement>)
       phase: 0,
     });
   }
+  // Founders Club II ("Chimp Club"): a doorman at the steps and two guests outside.
+  // Positions are lot-local [x, metres in front]; the rope line and kiosks are in founders-club.tsx.
+  const club = places.get("core-founders-club-2");
+  if (club) {
+    out.push({
+      key: "club-doorman",
+      characterId: "std-big-time-danny",
+      role: "Chimp Club · Doorman",
+      route: { kind: "line", a: atLot(club, [-1.3, 5.9]), b: atLot(club, [1.5, 5.9]), pause: 7 },
+      speed: 0.9,
+      phase: 0,
+    });
+    out.push({
+      key: "club-guest-lucian",
+      characterId: "rare-lucian",
+      role: "Chimp Club · Member",
+      route: { kind: "line", a: atLot(club, [-4.8, 7.4]), b: atLot(club, [3.4, 8.0]), pause: 6 },
+      speed: 1.0,
+      phase: 2.5,
+    });
+    out.push({
+      key: "club-guest-aria",
+      characterId: "rare-aria",
+      role: "Chimp Club · Guest",
+      route: { kind: "line", a: atLot(club, [6.2, 0.6]), b: atLot(club, [6.2, 5.2]), pause: 8 },
+      speed: 0.9,
+      phase: 5,
+    });
+  }
   return out;
 }
 

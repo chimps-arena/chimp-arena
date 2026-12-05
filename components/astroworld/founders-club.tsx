@@ -15,7 +15,9 @@ import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { HeroModel } from "./hero-model";
 import { loadCrown } from "./neon-cantina-signs";
-import { clubBanner, clubSign, kioskPlate } from "./founders-club-signs";
+import { clubBanner, clubSign, kioskPlate, tagPoster } from "./founders-club-signs";
+import { Banner, BRASS, PINK_GLOW, Sign, Tube, VELVET, type Seg } from "./founders-club-parts";
+import { ClubExterior, ClubInterior, ClubRoof, Marquee } from "./founders-club-life";
 
 export const FOUNDERS_CLUB_URL = "/models/env/founders-club.glb";
 /** Longest side in metres: the model is deeper than it is wide (about 9 x 12), so it is fitted by depth. */
@@ -24,33 +26,7 @@ export const SPAN = 12;
 const FRONT_Z = 4.14;
 const SIDE_X = 3.2;
 
-function neon(hex: string, k: number) {
-  const m = new THREE.MeshBasicMaterial({ color: hex, toneMapped: false });
-  m.color.multiplyScalar(k);
-  return m;
-}
-const GOLD_GLOW = neon("#ffc266", 1.5);
-const PINK_GLOW = neon("#ff3fd2", 1.7);
-const BRASS = new THREE.MeshStandardMaterial({ color: "#d9a441", metalness: 0.95, roughness: 0.22, envMapIntensity: 1.3 });
-const CARPET = new THREE.MeshStandardMaterial({ color: "#3a0a16", roughness: 0.95, metalness: 0, envMapIntensity: 0 });
-const VELVET = new THREE.MeshStandardMaterial({ color: "#7a0f1e", roughness: 0.85, metalness: 0 });
-
 /* ------------------------------- light strips ------------------------------- */
-
-type Seg = { a: [number, number, number]; b: [number, number, number]; r?: number; m?: THREE.Material };
-/** A glowing tube between two points. */
-function Tube({ a, b, r = 0.022, m = GOLD_GLOW }: Seg) {
-  const [pos, quat, len] = useMemo(() => {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-    const d = B.clone().sub(A);
-    return [A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), d.length()] as const;
-  }, [a, b]);
-  return (
-    <mesh position={pos} quaternion={quat} material={m}>
-      <capsuleGeometry args={[r, len, 4, 8]} />
-    </mesh>
-  );
-}
 
 const F = FRONT_Z + 0.04, S = SIDE_X + 0.04;
 const STRIPS: Seg[] = [
@@ -73,39 +49,6 @@ const STRIPS: Seg[] = [
   { a: [-4.12, 0.3, F + 0.05], b: [-4.12, 5.2, F + 0.05], r: 0.03, m: PINK_GLOW },
   { a: [2.72, 2.6, F + 0.02], b: [2.72, 5.1, F + 0.02], r: 0.026, m: PINK_GLOW },
 ];
-
-/* -------------------------------- chandelier -------------------------------- */
-
-/** Seen through the front doors: tiers of warm crystal lights on brass rings. */
-function Chandelier({ at, scale = 1 }: { at: [number, number, number]; scale?: number }) {
-  const bulbs = useMemo(() => {
-    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), neon("#ffe9c4", 2.1), 54);
-    const mat = new THREE.Matrix4();
-    let n = 0;
-    [[0.62, 0, 22], [0.44, -0.2, 16], [0.27, -0.4, 11], [0.1, -0.58, 5]].forEach(([r, y, count]) => {
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2;
-        m.setMatrixAt(n++, mat.makeTranslation(Math.cos(a) * r, y - 0.05, Math.sin(a) * r));
-      }
-    });
-    m.count = n;
-    return m;
-  }, []);
-  useEffect(() => () => { bulbs.geometry.dispose(); (bulbs.material as THREE.Material).dispose(); bulbs.dispose(); }, [bulbs]);
-  return (
-    <group position={at} scale={scale}>
-      <mesh position={[0, 0.55, 0]} material={BRASS}>
-        <cylinderGeometry args={[0.012, 0.012, 1.1, 6]} />
-      </mesh>
-      {[[0.62, 0], [0.44, -0.2], [0.27, -0.4]].map(([r, y], i) => (
-        <mesh key={i} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} material={BRASS}>
-          <torusGeometry args={[r, 0.014, 6, 40]} />
-        </mesh>
-      ))}
-      <primitive object={bulbs} />
-    </group>
-  );
-}
 
 /* --------------------------------- rope line --------------------------------- */
 
@@ -148,7 +91,8 @@ const SIDE_ROPE: [number, number][] = [[5.05, 2.6], [5.05, 1.7], [5.05, 0.8]];
 
 /* ---------------------------------- signs ---------------------------------- */
 
-type Maps = { sign: THREE.Texture; banner: THREE.Texture; plate: THREE.Texture };
+export type ClubMaps = { sign: THREE.Texture; banner: THREE.Texture; plate: THREE.Texture; posters: THREE.Texture[] };
+type Maps = ClubMaps;
 function useSigns() {
   const [maps, setMaps] = useState<Maps | null>(null);
   useEffect(() => {
@@ -156,35 +100,15 @@ function useSigns() {
     let made: Maps | null = null;
     Promise.all([loadCrown(), document.fonts.ready]).then(([img]) => {
       if (!live) return;
-      made = { sign: clubSign(img), banner: clubBanner(img), plate: kioskPlate(img) };
+      made = { sign: clubSign(img), banner: clubBanner(img), plate: kioskPlate(img), posters: ["MUSIC", "PEOPLE", "CULTURE"].map((w) => tagPoster(img, w)) };
       setMaps(made);
     });
     return () => {
       live = false;
-      if (made) Object.values(made).forEach((t) => t.dispose());
+      if (made) [made.sign, made.banner, made.plate, ...made.posters].forEach((t) => t.dispose());
     };
   }, []);
   return maps;
-}
-
-/** A lit sign on a facade. `ry` turns it to face its wall's normal. */
-function Sign({ at, size, ry = 0, map }: { at: [number, number, number]; size: [number, number]; ry?: number; map: THREE.Texture }) {
-  return (
-    <mesh position={at} rotation={[0, ry, 0]} renderOrder={2}>
-      <planeGeometry args={size} />
-      <meshBasicMaterial map={map} color={[1.2, 1.2, 1.2]} toneMapped={false} polygonOffset polygonOffsetFactor={-2} />
-    </mesh>
-  );
-}
-
-/** Cloth banner covering Meshy's blank one; lit by the world, visible from both sides. */
-function Banner({ at, size, ry, map }: { at: [number, number, number]; size: [number, number]; ry: number; map: THREE.Texture }) {
-  return (
-    <mesh position={at} rotation={[0, ry, 0]} renderOrder={2}>
-      <planeGeometry args={size} />
-      <meshStandardMaterial map={map} roughness={0.9} side={THREE.DoubleSide} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.35} polygonOffset polygonOffsetFactor={-2} />
-    </mesh>
-  );
 }
 
 /** Plate wrapped on a round kiosk base, facing `ry`. */
@@ -205,14 +129,13 @@ export function FoundersClub({ signs = true }: { signs?: boolean }) {
     <group>
       <HeroModel url={FOUNDERS_CLUB_URL} width={SPAN} span="max" tone={0.8} />
       {STRIPS.map((s, i) => <Tube key={i} {...s} />)}
-      {/* Wine-red carpet over Meshy's pale interior floor (step top is y 0.5), kept inside the walls. */}
-      <mesh position={[-0.55, 0.53, -0.7]} rotation={[-Math.PI / 2, 0, 0]} material={CARPET}>
-        <planeGeometry args={[7.1, 8.8]} />
-      </mesh>
-      <Chandelier at={[-0.2, 3.25, 1.6]} />
-      <Chandelier at={[1.2, 3.0, -1.0]} scale={0.7} />
       <RopeLine posts={FRONT_ROPE} />
       <RopeLine posts={SIDE_ROPE} />
+      {/* What makes it whole and alive: furnished room, dressed side and back walls, moving lights. */}
+      <ClubInterior />
+      <ClubRoof />
+      <Marquee at={[-0.2, 4.33, FRONT_Z + 0.07]} size={[3.5, 1.8]} />
+      <Marquee at={[SIDE_X + 0.07, 4.29, -1.04]} size={[2.96, 1.55]} ry={Math.PI / 2} />
       {m && (
         <>
           <Sign at={[-0.2, 4.33, FRONT_Z + 0.05]} size={[3.3, 1.61]} map={m.sign} />
@@ -222,6 +145,7 @@ export function FoundersClub({ signs = true }: { signs?: boolean }) {
           <Banner at={[3.78, 3.95, -4.28]} size={[0.7, 1.8]} ry={1.08} map={m.banner} />
           <KioskPlate at={[3.1, 0.48, 5.0]} radius={0.52} ry={0} map={m.plate} />
           <KioskPlate at={[3.82, 0.46, -3.0]} radius={0.41} ry={Math.PI / 2} map={m.plate} />
+          <ClubExterior maps={m} />
         </>
       )}
       {/* Two real lights only (each costs across the whole world): the warm room behind the doors, and the entrance steps. */}

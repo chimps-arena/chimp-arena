@@ -94,3 +94,24 @@ export function kioskPlate(img: HTMLImageElement) {
   goldText(g, CHIMP_CLUB.title, 256, 290, 62, SERIF, 700, 3);
   return finish(c);
 }
+
+/** Light-box poster for the back wall: gold crown over one word of the club's line (MUSIC / PEOPLE / CULTURE). */
+export function tagPoster(img: HTMLImageElement, word: string) {
+  const [c, g] = canvas(640, 1100);
+  const bg = g.createLinearGradient(0, 0, 0, c.height);
+  bg.addColorStop(0, "#1a0d22");
+  bg.addColorStop(0.55, "#0c0a12");
+  bg.addColorStop(1, "#2a0a26");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = "rgba(242,198,107,0.85)";
+  g.lineWidth = 9;
+  g.strokeRect(20, 20, c.width - 40, c.height - 40);
+  g.strokeStyle = "rgba(255,79,216,0.55)";
+  g.lineWidth = 4;
+  g.strokeRect(44, 44, c.width - 88, c.height - 88);
+  crown(g, img, 320, 330, 360, "#ffb648", GOLD);
+  goldText(g, word, 320, 680, word.length > 6 ? 108 : 128, SERIF, 700, 6);
+  goldText(g, "CHIMP CLUB", 320, 930, 46, hud(), 600, 10);
+  return finish(c);
+}
