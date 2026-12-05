@@ -255,6 +255,21 @@ const SCRIPTS: Record<string, Script> = {
       { q: "Where should I go tonight?", a: () => "Depends on the mood. Loud: the Chimp Club, if Danny likes your face. Easy: the Gravity Well, under the lamps. Stories: the Neon Cantina, any stool but the named ones." },
     ],
   },
+  "std-sneako": {
+    intro: "Sneako. Third box up, the one with the good signal. You looking, buying, or lost?",
+    topics: [
+      { q: "What is The Box?", a: () => "Eight containers, three floors, one staircase and no two neighbours who agree on the music. Cheapest roof in the Core and the best view of the tower. It's a property: someone owns the whole stack." },
+      { q: "Who painted the chimp?", a: () => "Nobody saw. One morning the yellow box had a crown on it, the next night it had a face. Astrocorp sent a crew to scrub it. They took photos and left." },
+      { q: "Any tips?", a: () => "Stay in the Core if you like your gear. Outside the wall, whatever you carry is whatever somebody else wants. And don't stand under the laundry." },
+    ],
+  },
+  "std-missy-wif-you": {
+    intro: "Hey, you. Missy. Ground floor, the unit with the plants. Mind the crates, they're not all mine.",
+    topics: [
+      { q: "What's it like living here?", a: () => "Loud, warm and never boring. The stairs light up when you come home, somebody's TV is always on, and when the wind's right you can smell the Cantina." },
+      { q: "Whose washing is that?", a: () => "Everyone's. One line between the two top boxes and a rota nobody follows. If a red shirt lands on you, it's Sneako's." },
+    ],
+  },
   "std-techno-left-the-building": {
     intro: "Techno, comms. Every signal in Astroworld bounces off a tower like this one.",
     topics: [

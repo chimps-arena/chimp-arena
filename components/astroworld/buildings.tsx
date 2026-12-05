@@ -23,6 +23,7 @@ import { NeonCantina } from "./neon-cantina";
 import { GravityWellLounge } from "./gravity-well-lounge";
 import { FoundersClub } from "./founders-club";
 import { LoftL09 } from "./loft-l09";
+import { TheBox } from "./the-box";
 import { NearLabel } from "./items";
 import { ToolStand, toolFor, TOOLS, WeaponRack } from "./gear";
 import { DockedShip, dockedShipFor } from "./vehicles";
@@ -483,6 +484,7 @@ const HERO_BUILDINGS: Partial<Record<string, () => ReactNode>> = {
   "core-gravity-well": () => <GravityWellLounge />, // Gravity Well Lounge, "Chimp Arena Cantina"
   "core-founders-club-2": () => <FoundersClub />, // Founders Club II, "Chimp Club"
   "core-l09": () => <LoftL09 />, // Loft L09, a home on a raised deck
+  "core-am12": () => <TheBox />, // The Box, stacked container homes
 };
 
 // Exterior pilot for The Foundry in The Belt. The other Foundry lots keep their code archetype.

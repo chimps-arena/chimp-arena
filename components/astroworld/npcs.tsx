@@ -175,6 +175,26 @@ export function npcSpecs(props: WorldProperty[], places: Map<string, Placement>)
       phase: 1.5,
     });
   }
+  // The Box: two of the people who live in the stack, out front (see the-box.tsx).
+  const box = places.get("core-am12");
+  if (box) {
+    out.push({
+      key: "box-sneako",
+      characterId: "std-sneako",
+      role: "The Box · Resident",
+      route: { kind: "line", a: atLot(box, [-5.2, 6.3]), b: atLot(box, [-0.8, 6.7]), pause: 7 },
+      speed: 1.1,
+      phase: 0.8,
+    });
+    out.push({
+      key: "box-missy",
+      characterId: "std-missy-wif-you",
+      role: "The Box · Resident",
+      route: { kind: "line", a: atLot(box, [1.6, 6.0]), b: atLot(box, [5.6, 6.5]), pause: 8 },
+      speed: 0.9,
+      phase: 4,
+    });
+  }
   return out;
 }
 

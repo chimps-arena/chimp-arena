@@ -8,6 +8,7 @@ import { NeonCantina } from "./neon-cantina";
 import { GravityWellLounge } from "./gravity-well-lounge";
 import { FoundersClub } from "./founders-club";
 import { LoftL09 } from "./loft-l09";
+import { TheBox } from "./the-box";
 import { Bloom } from "./bloom";
 
 /**
@@ -75,8 +76,8 @@ export function ModelPreview() {
         {/* ?ry=-90 turns the model (degrees) so a side facade faces the camera for measuring. */}
         <group rotation={[0, (Number(q.get("ry") ?? 0) * Math.PI) / 180, 0]}>
         <Suspense fallback={null}>
-          {/* ?m=gravity: Gravity Well Lounge; ?m=founders: Founders Club II; ?m=loft: Loft L09; default: Neon Cantina. */}
-          {q.get("m") === "gravity" ? <GravityWellLounge signs={q.get("signs") !== "0"} /> : q.get("m") === "founders" ? <FoundersClub signs={q.get("signs") !== "0"} /> : q.get("m") === "loft" ? <LoftL09 signs={q.get("signs") !== "0"} /> : <NeonCantina signs={q.get("signs") !== "0"} />}
+          {/* ?m=gravity: Gravity Well Lounge; ?m=founders: Founders Club II; ?m=loft: Loft L09; ?m=box: The Box; default: Neon Cantina. */}
+          {q.get("m") === "gravity" ? <GravityWellLounge signs={q.get("signs") !== "0"} /> : q.get("m") === "founders" ? <FoundersClub signs={q.get("signs") !== "0"} /> : q.get("m") === "loft" ? <LoftL09 signs={q.get("signs") !== "0"} /> : q.get("m") === "box" ? <TheBox signs={q.get("signs") !== "0"} /> : <NeonCantina signs={q.get("signs") !== "0"} />}
         </Suspense>
         </group>
         {grid && (
