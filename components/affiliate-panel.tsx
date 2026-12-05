@@ -50,7 +50,7 @@ export function AffiliatePanel({ refCode }: { refCode: string | null }) {
   ];
   const rate = data?.ratePercent ?? 10;
   const blurb = data?.approved
-    ? `You earn ${rate}% when a pilot you brought in buys an Astrochimp or a property. It lands in your wallet in the same transaction as their purchase.`
+    ? `You earn ${rate}% when a pilot you brought in buys an Astrochimp or a property. It lands in this wallet in the same transaction as their purchase - the wallet just needs to already hold some $CHIMP.`
     : `You earn ${rate}% when a pilot you brought in buys an Astrochimp or a property. During the beta, Astro Corp checks and pays commissions by hand.`;
 
   return (

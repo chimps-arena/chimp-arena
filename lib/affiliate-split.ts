@@ -2,7 +2,8 @@
  * Server-only. The affiliate's 10% paid inside the purchase transaction
  * (devlog #21, migration 0046).
  *
- * Prepare routes call stageAffiliateSplit() and, if it returns a split,
+ * Every player is an affiliate: no approval step. Prepare routes call
+ * stageAffiliateSplit() and, if it returns a split,
  * build the payment as two transfers: price minus commission to Astro
  * Corp, commission to the affiliate. Confirm routes call
  * stagedAffiliateSplit() + checkPayment() to accept exactly that shape,
@@ -57,13 +58,15 @@ export async function stageAffiliateSplit(
     const affiliate = referral?.referrer_wallet as string | undefined;
     if (!affiliate || affiliate === purchase.buyer || affiliate === ASTRO_CORP_WALLET) return null;
 
-    const { data: approved, error: approvedErr } = await db
+    // Open to every player (founder's call, 2026-12-05). public.affiliates
+    // is now only a block list: a row with approved = false pauses that
+    // wallet's automatic payouts.
+    const { data: listed, error: listedErr } = await db
       .from("affiliates")
-      .select("wallet")
+      .select("approved")
       .eq("wallet", affiliate)
-      .eq("approved", true)
       .maybeSingle();
-    if (approvedErr || !approved) return null;
+    if (listedErr || listed?.approved === false) return null;
 
     const amountBase = (purchase.priceBase * BigInt(AFFILIATE_BASIS_POINTS)) / 10_000n;
     if (amountBase <= 0n) return null;
