@@ -93,7 +93,12 @@ export async function POST(req: Request) {
   // Paid in full to Astro Corp, or - only if prepare staged an affiliate
   // split for this exact NFT - 90% to Astro Corp and 10% to that affiliate.
   const requiredPrice = mintPriceBaseAt(pending.created_at);
-  const split = await stagedAffiliateSplit(db, pending.asset_address);
+  const split = await stagedAffiliateSplit(db, {
+    assetAddress: pending.asset_address,
+    buyer: wallet,
+    kind: "chimp",
+    signature,
+  });
   let paidEnough = false;
   let affiliatePaid = false;
   try {

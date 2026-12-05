@@ -105,15 +105,31 @@ export async function stageAffiliateSplit(
   }
 }
 
-/** The split saved for this NFT's purchase, if one was built and not yet paid. */
-export async function stagedAffiliateSplit(db: Db, assetAddress: string): Promise<AffiliateSplit | null> {
+/**
+ * The split saved for this NFT's purchase, if prepare built one.
+ *
+ * The buyer picks the NFT's address, so a saved row is only honoured for
+ * the purchase it was saved for: same buyer, same kind of purchase, and
+ * not already used by a different transaction. Without this a buyer could
+ * stage a big split on an expensive property, then reuse that NFT address
+ * on a cheap purchase and send most of the price to their own second
+ * wallet. checkPayment() also refuses any split above the 10%.
+ */
+export async function stagedAffiliateSplit(
+  db: Db,
+  purchase: { assetAddress: string; buyer: string; kind: "chimp" | "property"; signature: string },
+): Promise<AffiliateSplit | null> {
   try {
     const { data } = await db
       .from("affiliate_splits")
-      .select("affiliate_wallet, amount_base")
-      .eq("asset_address", assetAddress)
+      .select("affiliate_wallet, amount_base, tx_signature")
+      .eq("asset_address", purchase.assetAddress)
+      .eq("buyer_wallet", purchase.buyer)
+      .eq("kind", purchase.kind)
       .maybeSingle();
     if (!data) return null;
+    if (data.tx_signature && data.tx_signature !== purchase.signature) return null;
+    if (data.affiliate_wallet === purchase.buyer) return null;
     return { wallet: data.affiliate_wallet, amountBase: BigInt(data.amount_base) };
   } catch {
     return null;
@@ -146,8 +162,12 @@ export function checkPayment(
   tx: ParsedTransactionWithMeta,
   buyer: string,
   priceBase: bigint,
-  split: AffiliateSplit | null,
+  staged: AffiliateSplit | null,
 ): { paid: boolean; affiliatePaid: boolean } {
+  // Never trust the saved amount on its own: the affiliate's share of THIS
+  // price can't be more than the 10%, whatever the row says.
+  const maxShare = (priceBase * BigInt(AFFILIATE_BASIS_POINTS)) / 10_000n;
+  const split = staged && staged.amountBase > 0n && staged.amountBase <= maxShare ? staged : null;
   const mint = new PublicKey(CHIMP_MINT);
   const ataOf = (owner: string) => getAssociatedTokenAddressSync(mint, new PublicKey(owner)).toBase58();
   const buyerAta = ataOf(buyer);
