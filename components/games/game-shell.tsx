@@ -235,7 +235,7 @@ function ResultView({
         >
           <div className="hud-label !text-[color:var(--hud-cyan)]">Brag about it</div>
           <p className="mt-1 text-sm text-muted">
-            Your card goes with the post. Anyone who joins through your link is counted as brought in by you.
+            Show them how it&apos;s done. Pilots who join through your link count as yours.
           </p>
           <div className="mt-3">
             <ShareBrag refCode={me.growth.refCode} missionSlug={slug} text={brag} compact />
