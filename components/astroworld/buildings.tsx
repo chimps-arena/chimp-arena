@@ -24,6 +24,7 @@ import { GravityWellLounge } from "./gravity-well-lounge";
 import { FoundersClub } from "./founders-club";
 import { LoftL09 } from "./loft-l09";
 import { TheBox } from "./the-box";
+import { MarketingStation } from "./marketing-station";
 import { NearLabel } from "./items";
 import { ToolStand, toolFor, TOOLS, WeaponRack } from "./gear";
 import { DockedShip, dockedShipFor } from "./vehicles";
@@ -485,6 +486,7 @@ const HERO_BUILDINGS: Partial<Record<string, () => ReactNode>> = {
   "core-founders-club-2": () => <FoundersClub />, // Founders Club II, "Chimp Club"
   "core-l09": () => <LoftL09 />, // Loft L09, a home on a raised deck
   "core-am12": () => <TheBox />, // The Box, stacked container homes
+  "core-marketing-station": () => <MarketingStation />, // Marketing Station, the Chimp Arena broadcast station
 };
 
 // Exterior pilot for The Foundry in The Belt. The other Foundry lots keep their code archetype.

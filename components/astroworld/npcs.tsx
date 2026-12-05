@@ -195,6 +195,26 @@ export function npcSpecs(props: WorldProperty[], places: Map<string, Placement>)
       phase: 4,
     });
   }
+  // Marketing Station: the presenter and a camera operator out front (see marketing-station.tsx).
+  const station = places.get("core-marketing-station");
+  if (station) {
+    out.push({
+      key: "station-presenter",
+      characterId: "rare-ella",
+      role: "Chimp Arena Live · Presenter",
+      route: { kind: "line", a: atLot(station, [-2.6, 6.2]), b: atLot(station, [1.8, 6.6]), pause: 8 },
+      speed: 1.0,
+      phase: 1,
+    });
+    out.push({
+      key: "station-crew",
+      characterId: "std-asher",
+      role: "Chimp Arena Live · Camera",
+      route: { kind: "line", a: atLot(station, [3.2, 6.9]), b: atLot(station, [5.8, 6.2]), pause: 10 },
+      speed: 0.9,
+      phase: 3.5,
+    });
+  }
   return out;
 }
 

@@ -270,6 +270,21 @@ const SCRIPTS: Record<string, Script> = {
       { q: "Whose washing is that?", a: () => "Everyone's. One line between the two top boxes and a rota nobody follows. If a red shirt lands on you, it's Sneako's." },
     ],
   },
+  "rare-ella": {
+    intro: "And we're back! Ella, Chimp Arena Live. Oh, you're not a camera. Walk with me, I've got ninety seconds.",
+    topics: [
+      { q: "What is this place?", a: () => "The Broadcast Station. News, events, creators, community, always on. Everything that happens in Astroworld goes up that dish and out to the sector. The marquee never stops, and neither do I." },
+      { q: "What's the big story?", a: () => "Kill Boy Tommy, still. Half the sector is hunting him and nobody has a clean shot of his face. Bring me footage and I'll make you famous. For today: read Astro-News at the stand by the Rover Showroom." },
+      { q: "How do I get on air?", a: () => "Do something worth filming. Win in the Arena, top the leaderboard, own a landmark. The leaderboards are the first thing I check every morning." },
+    ],
+  },
+  "std-asher": {
+    intro: "Asher. Camera two. If the red light is blinking we're live, so mind where you stand.",
+    topics: [
+      { q: "What are the rings coming off the dish?", a: () => "That's the signal going out. Pretty, right? When they stop, I've got a problem and Ella has a bigger one." },
+      { q: "Seen anything good lately?", a: () => "Opening night at the Chimp Club, from the roof. Searchlights, the queue round the rope, Danny turning away a governor. Best shot I've had all year." },
+    ],
+  },
   "std-techno-left-the-building": {
     intro: "Techno, comms. Every signal in Astroworld bounces off a tower like this one.",
     topics: [
