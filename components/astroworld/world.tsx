@@ -6,19 +6,22 @@
  */
 
 import type { Cover } from "@chimp-arena/shared";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Stars } from "@react-three/drei";
 import { Html } from "./drei-html";
 import * as THREE from "three";
 import { DISTRICTS, groundHeight, ROAD_ANGLES, SAFE_RADIUS, WORLD_RADIUS, LOT_SPACING } from "@chimp-arena/shared";
 import { preloadCoreItems, ResourceExchange } from "./items";
+import { AstrocorpPlaza, AstrocorpTower, HQ_PLAZA_COVERS } from "./astrocorp-plaza";
+import { LunarGround } from "./lunar-ground";
+import { ModelErrorBoundary } from "./model-error-boundary";
 
 preloadCoreItems();
 
 /** Solid things the local player can't walk through: [x, z, radius]. */
 /** Astrocorp HQ: [x, z, radius, height] (see Cover in shared/world-layout). */
-export const STATIC_COLLIDERS: Cover[] = [[0, 0, 6.5, 60]];
+export const STATIC_COLLIDERS: Cover[] = [[0, 0, 6.5, 60], ...HQ_PLAZA_COVERS];
 
 export const DISTRICT_HALF = LOT_SPACING * 3.6;
 
@@ -84,15 +87,11 @@ function Ground() {
   return (
     <group>
       <Terrain />
-      {/* Core plaza */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-        <circleGeometry args={[SAFE_RADIUS, 96]} />
-        <meshStandardMaterial map={plazaTiles()} metalness={0.35} roughness={0.42} />
-      </mesh>
-      {[14, 32, SAFE_RADIUS - 0.4].map((r, i) => (
+      <LunarGround radius={SAFE_RADIUS} />
+      {[32, SAFE_RADIUS - 0.4].map((r) => (
         <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
           <ringGeometry args={[r - 0.15, r + 0.15, 128]} />
-          <meshBasicMaterial color={i === 0 ? "#f5b301" : "#a855f7"} toneMapped={false} />
+          <meshBasicMaterial color="#a855f7" toneMapped={false} />
         </mesh>
       ))}
       {/* district pads */}
@@ -262,39 +261,6 @@ function Rocks() {
   );
 }
 
-/** Plaza floor: metal tiles with lit seams, drawn once into a texture. */
-let tiles: THREE.CanvasTexture | null = null;
-function plazaTiles(): THREE.CanvasTexture {
-  if (tiles) return tiles;
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#3b3552";
-  g.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 2; y++)
-    for (let x = 0; x < 2; x++) {
-      // slight per-tile variation so the floor doesn't look printed
-      g.fillStyle = (x + y) % 2 ? "#433c5c" : "#38324d";
-      g.fillRect(x * 128 + 3, y * 128 + 3, 122, 122);
-    }
-  g.strokeStyle = "#7a6aa8";
-  g.lineWidth = 2;
-  for (let i = 0; i <= 256; i += 128) {
-    g.beginPath();
-    g.moveTo(i, 0);
-    g.lineTo(i, 256);
-    g.moveTo(0, i);
-    g.lineTo(256, i);
-    g.stroke();
-  }
-  tiles = new THREE.CanvasTexture(c);
-  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
-  tiles.repeat.set(36, 36);
-  tiles.colorSpace = THREE.SRGBColorSpace;
-  tiles.anisotropy = 8;
-  return tiles;
-}
-
 /** Big inverted sphere: deep violet overhead, glowing horizon. */
 const skyMaterial = new THREE.ShaderMaterial({
   side: THREE.BackSide,
@@ -374,7 +340,11 @@ export function WorldScenery({ showroomRover, showroomLot }: { showroomRover: Re
       <Ground />
       <Roads />
       <SafeWall />
-      <Tower />
+      {/* If the HQ model fails to download, the old code-built tower stands in. */}
+      <ModelErrorBoundary fallback={<Tower />} what="Astrocorp HQ model">
+        <Suspense fallback={<Tower />}><AstrocorpTower /></Suspense>
+      </ModelErrorBoundary>
+      <AstrocorpPlaza />
       <ResourceExchange />
       <Rocks />
       <group position={[SHOWROOM.x, 0, SHOWROOM.z]}>
