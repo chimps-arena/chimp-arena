@@ -1,48 +1,28 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { LEGAL_EMAIL, LEGAL_UPDATED, List, P, Section, SubHeading } from "@/components/legal-text";
 
 export const metadata: Metadata = {
   title: "Legal",
-  description: "Terms, Privacy & Disclaimer for Astrochimpz ($CHIMP).",
+  description: "Terms of Service, Privacy Policy, Disclaimer & Affiliate Program for Astrochimpz ($CHIMP).",
   alternates: { canonical: "/legal" },
 };
 
 /**
- * Ported verbatim from the astrochimpz.com marketing site (the one being
- * replaced by this app) ahead of the domain migration - this is live,
- * founder-published legal text (dated 2026-10-03 on the source site), not
- * a draft. Wording is intentionally unchanged from the source.
+ * Astrochimpz LLC's legal terms, as supplied by the founders (document
+ * dated December 6, 2026; devlog #37). The wording is theirs and is kept
+ * as written - change it only from a new founder-supplied document, and
+ * update LEGAL_UPDATED with it. The NFT Mint & License Terms are a
+ * separate document at /legal/mint-license.
  */
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={id} className="mt-12 scroll-mt-28">
-      <h2 className="font-display text-2xl font-black md:text-3xl">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function SubHeading({ children }: { children: React.ReactNode }) {
-  return <h3 className="mt-8 font-display text-xl font-bold">{children}</h3>;
-}
-
-function P({ children }: { children: React.ReactNode }) {
-  return <p className="mt-3 leading-relaxed text-muted">{children}</p>;
-}
-
 export default function LegalPage() {
-  const lastUpdated = new Date().toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mono mb-2 text-xs uppercase tracking-widest text-accent">Legal</div>
-      <h1 className="font-display text-5xl font-black md:text-6xl">
-        Terms, Privacy &amp; Disclaimer
+      <div className="mono mb-2 text-xs uppercase tracking-widest text-accent">Legal · Astrochimpz LLC</div>
+      <h1 className="font-display text-4xl font-black md:text-5xl">
+        Terms of Service, Privacy Policy, Disclaimer &amp; Affiliate Program
       </h1>
-      <p className="mt-3 text-muted">Last updated: {lastUpdated}</p>
+      <p className="mt-3 text-muted">Last updated: {LEGAL_UPDATED}</p>
 
       <nav className="card mt-8 flex flex-wrap gap-x-6 gap-y-2 p-4 text-sm">
         <a href="#disclaimer" className="text-accent hover:underline">Risk Disclaimer</a>
@@ -50,216 +30,261 @@ export default function LegalPage() {
         <a href="#privacy" className="text-accent hover:underline">Privacy Policy</a>
         <a href="#game" className="text-accent hover:underline">Game Terms</a>
         <a href="#contact" className="text-accent hover:underline">Contact</a>
+        <a href="#affiliate" className="text-accent hover:underline">Affiliate Program</a>
+        <Link href="/legal/mint-license" className="text-accent hover:underline">NFT Mint &amp; License Terms</Link>
       </nav>
 
-      <div className="card mt-12 flex gap-4 border-bad/40 bg-bad/5 p-5">
+      <P>
+        Astrochimpz LLC, a limited liability company organized under the laws of the State of Wyoming
+        (&ldquo;Company,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;), operates the Astrochimpz
+        website, $CHIMP ecosystem, NFT collections (Characters, Properties, and future in-game items), games
+        (including Moon Rock Run and future Astroworld features), and related services (collectively, the
+        &ldquo;Services&rdquo;).
+      </P>
+
+      <div className="card mt-8 flex gap-4 border-bad/40 bg-bad/5 p-5">
         <div className="text-sm text-foreground/90">
-          <b>You use Astrochimpz entirely at your own risk.</b> Cryptocurrency is
-          volatile. You may lose all funds. Nothing on this site is investment,
-          legal, tax, or financial advice.
+          <b>You use the Services entirely at your own risk.</b> Cryptocurrency and NFTs are volatile. You may lose
+          all funds. Nothing on this site is investment, legal, tax, or financial advice.
         </div>
       </div>
 
       <Section id="disclaimer" title="1. Risk Disclaimer & Waiver of Liability">
         <P>
-          Astrochimpz ($CHIMP) is an experimental, community-driven
-          cryptocurrency project deployed on the Solana blockchain.
-          Participation involves substantial risk. By accessing this website,
-          connecting a wallet, acquiring, holding, transferring, or otherwise
-          interacting with $CHIMP, related NFT collections, the Moon Rock Run
-          game, the Astroworld, or any other Astrochimpz product or service
-          (collectively, the &ldquo;Services&rdquo;), you acknowledge, accept,
-          and assume all such risk in full.
+          Astrochimpz ($CHIMP) and related NFTs are experimental, community-driven digital assets on Solana.
+          Participation involves substantial risk, including total loss of value, smart-contract bugs, hacks,
+          regulatory changes, and permanent game or feature changes.
         </P>
         <P>
-          The Services are provided on an &ldquo;AS IS&rdquo; and &ldquo;AS
-          AVAILABLE&rdquo; basis, without warranties of any kind, whether
-          express, implied, statutory, or otherwise, including (without
-          limitation) warranties of merchantability, fitness for a particular
-          purpose, non-infringement, availability, uptime, accuracy, or
-          continuous operation.
-        </P>
-        <SubHeading>Full waiver of liability.</SubHeading>
-        <P>
-          To the maximum extent permitted by applicable law, Astrochimpz, its
-          founders, contributors, contractors, agents, affiliates, and any
-          related entities (collectively, the &ldquo;Astrochimpz
-          Parties&rdquo;) shall have <b>no liability whatsoever</b> for any
-          loss, damage, cost, or expense - including without limitation the
-          loss of tokens, coins, NFTs, in-game assets, digital collectibles,
-          profits, revenue, data, goodwill, or wallet access - arising out of
-          or in connection with your use of the Services. This waiver applies
-          to direct, indirect, incidental, consequential, special, exemplary,
-          and punitive damages, and it applies even in the event of failure,
-          bug, exploit, downtime, hack, third-party attack, smart-contract
-          flaw, negligence, error, or other fault attributable in whole or in
-          part to any of the Astrochimpz Parties.
-        </P>
-        <SubHeading>Not securities; not advice.</SubHeading>
-        <P>
-          $CHIMP is a utility and community token intended for use inside the
-          Astrochimpz ecosystem. It is not a share, equity interest, debt
-          instrument, or claim on the assets, profits, or revenues of any
-          entity. Nothing on this site is an offer to sell, a solicitation to
-          buy, or a recommendation to trade any asset, and nothing here is
-          investment, legal, tax, or financial advice.
+          The Services are provided &ldquo;AS IS&rdquo; and &ldquo;AS AVAILABLE,&rdquo; without warranties of any
+          kind, express or implied, including merchantability, fitness for a particular purpose, non-infringement,
+          availability, or continuous operation.
         </P>
         <P>
-          Astrochimpz never holds your private keys. You are solely
-          responsible for the security of your wallet, seed phrase, and
-          devices, and for verifying any transaction before signing.
+          <b>Full waiver of liability.</b> To the maximum extent permitted by law, the Company, its members,
+          managers, founders, contributors, contractors, agents, and affiliates (collectively, the
+          &ldquo;Astrochimpz Parties&rdquo;) shall have no liability whatsoever for any loss, damage, cost, or
+          expense — including loss of tokens, NFTs, in-game assets, profits, data, or wallet access — arising from
+          your use of the Services. This covers direct, indirect, incidental, consequential, special, exemplary,
+          and punitive damages, even if caused by failure, bug, exploit, downtime, hack, smart-contract flaw,
+          negligence, or other fault attributable to any Astrochimpz Party.
         </P>
-        <SubHeading>Jurisdictional access.</SubHeading>
         <P>
-          It is your responsibility to determine whether your use of the
-          Services is lawful in your jurisdiction. If it is not, you must not
-          use them.
+          <b>Not securities; not advice.</b> $CHIMP is a utility and community token for use inside the Astrochimpz
+          ecosystem. It is not a share, equity interest, debt instrument, or claim on the assets, profits, or
+          revenues of the Company or any other entity. NFT purchases confer only the limited rights described in
+          these Terms and any specific mint documentation. Nothing on this site is an offer to sell, solicitation
+          to buy, or recommendation to trade any asset, and nothing is investment, legal, tax, or financial advice.
+        </P>
+        <P>
+          The Company never holds your private keys. You are solely responsible for wallet security, seed phrases,
+          devices, and verifying every transaction before signing.
+        </P>
+        <P>
+          <b>Jurisdictional access.</b> You are responsible for determining whether your use of the Services is
+          lawful in your jurisdiction. If it is not, you must not use them. The Services are not offered to persons
+          in sanctioned jurisdictions or on applicable sanctions lists.
         </P>
       </Section>
 
       <Section id="tos" title="2. Terms of Service">
         <SubHeading>2.1 Eligibility</SubHeading>
         <P>
-          You must be of legal age in your jurisdiction to enter binding
-          contracts, and you must not be located in, or a national or
-          resident of, any jurisdiction where use of the Services is
-          prohibited. You must not be on any applicable sanctions list.
+          You must be at least 18 years old (or the age of majority in your jurisdiction) and have legal capacity
+          to enter binding contracts. You must not be located in, or a national or resident of, any jurisdiction
+          where use of the Services is prohibited, and you must not be on any applicable sanctions list.
         </P>
         <SubHeading>2.2 Acceptable Use</SubHeading>
         <P>You agree not to:</P>
-        <ul className="mt-2 list-disc space-y-2 pl-6 text-muted">
-          <li>use the Services for any unlawful purpose, including money laundering or terrorist financing;</li>
-          <li>attempt to gain unauthorised access to systems, data, or other users&apos; accounts;</li>
-          <li>exploit bugs, cheat, botsystems, or otherwise manipulate the Moon Rock Run game or leaderboards;</li>
-          <li>impersonate the Astrochimpz Parties or misrepresent affiliation;</li>
-          <li>scrape, mass-download, or overload the Services or their supporting infrastructure.</li>
-        </ul>
-        <SubHeading>2.3 Intellectual Property</SubHeading>
+        <List>
+          <li>Use the Services for any unlawful purpose, including money laundering or terrorist financing;</li>
+          <li>Attempt unauthorized access to systems, data, or other users&rsquo; accounts;</li>
+          <li>Exploit bugs, use bots or cheats, or otherwise manipulate games, leaderboards, or NFT mechanics;</li>
+          <li>Impersonate the Astrochimpz Parties or misrepresent affiliation;</li>
+          <li>Scrape, mass-download, or overload the Services;</li>
+          <li>Engage in spam, misleading promotions, or any activity that violates these Terms or applicable law.</li>
+        </List>
+        <SubHeading>2.3 Intellectual Property &amp; NFT Rights</SubHeading>
         <P>
-          The Astrochimpz name, logo, branding, code, artwork, and content are
-          the property of the Astrochimpz Parties or their licensors. NFTs
-          you mint or purchase confer only the on-chain ownership rights and
-          licences expressly published at the time of mint.
+          The Astrochimpz name, logo, branding, code, artwork, and content are owned by the Company or its
+          licensors. When you mint or purchase an NFT from the Company (primary sale), you receive only: (a)
+          on-chain ownership of the NFT token itself, and (b) a limited, non-exclusive, revocable license to use
+          the associated artwork or character for personal, non-commercial purposes inside the Astrochimpz
+          ecosystem, unless a specific commercial license is expressly granted in writing or at mint time.
+          Secondary-market transfers do not expand these rights. The Company retains all other
+          intellectual-property rights.
         </P>
         <SubHeading>2.4 Third-Party Services</SubHeading>
         <P>
-          The Services integrate with third parties such as Phantom, Raydium,
-          Solana RPCs, Dexscreener, Jupiter, Solscan, and Telegram. The
-          Astrochimpz Parties do not control those services and accept no
-          liability for their acts, omissions, downtime, fees, or errors.
+          The Services integrate with third parties (Phantom, Raydium, Solana RPCs, Jupiter, Solscan, Telegram, and
+          others). The Astrochimpz Parties do not control those services and accept no liability for their acts,
+          omissions, downtime, fees, or errors.
         </P>
         <SubHeading>2.5 Changes; Termination</SubHeading>
         <P>
-          We may modify, suspend, or terminate any part of the Services at
-          any time, without notice or liability. Continued use after changes
-          constitutes acceptance of the revised terms.
+          We may modify, suspend, or terminate any part of the Services (including games, NFT utility,
+          leaderboards, or the Affiliate Program) at any time, without notice or liability. Continued use after
+          changes constitutes acceptance of the revised terms.
         </P>
         <SubHeading>2.6 Indemnity</SubHeading>
         <P>
-          You agree to indemnify and hold harmless the Astrochimpz Parties
-          from any claim, loss, damage, or expense (including reasonable
-          legal fees) arising from your breach of these terms or your use of
-          the Services.
+          You agree to indemnify and hold harmless the Astrochimpz Parties from any claim, loss, damage, or expense
+          (including reasonable legal fees) arising from your breach of these Terms or your use of the Services.
         </P>
-        <SubHeading>2.7 Governing Law & Dispute Resolution</SubHeading>
+        <SubHeading>2.7 Governing Law &amp; Dispute Resolution</SubHeading>
         <P>
-          These terms are governed by the laws applicable to the Astrochimpz
-          Parties&apos; primary operating jurisdiction, without regard to
-          conflict-of-laws principles. Disputes are to be resolved by binding
-          individual arbitration; class actions are waived to the maximum
-          extent permitted by law.
+          These Terms are governed by the laws of the State of Wyoming, without regard to conflict-of-laws
+          principles. Any dispute shall be resolved by binding individual arbitration in Wyoming (or, at the
+          Company&rsquo;s option, in the federal or state courts located in Wyoming). Class actions and class
+          arbitrations are waived to the maximum extent permitted by law.
         </P>
       </Section>
 
       <Section id="privacy" title="3. Privacy Policy">
         <SubHeading>3.1 Information We Process</SubHeading>
-        <P>We aim to collect the minimum necessary:</P>
-        <ul className="mt-2 list-disc space-y-2 pl-6 text-muted">
+        <P>We collect the minimum necessary:</P>
+        <List>
           <li>
-            <b>Wallet address</b> - when you connect a wallet, your public
-            Solana address is visible to us to display balances and gate
-            features.
+            <b>Wallet address</b> — public Solana address when you connect a wallet (to display balances and gate
+            features).
           </li>
           <li>
-            <b>Public on-chain data</b> - token balances, transactions, and
-            NFT ownership are read from public Solana infrastructure.
+            <b>Public on-chain data</b> — token balances, transactions, and NFT ownership (read from public Solana
+            infrastructure).
           </li>
           <li>
-            <b>Technical data</b> - server logs, error reports, IP addresses,
-            browser and device metadata for security and reliability.
+            <b>Technical data</b> — server logs, error reports, IP addresses, browser and device metadata (for
+            security and reliability).
           </li>
           <li>
-            <b>Gameplay data</b> - Moon Rock Run scores and inputs you submit
-            to the site.
+            <b>Gameplay data</b> — scores and inputs you submit.
           </li>
           <li>
-            <b>Email address</b> - only if you choose to sign up for launch
-            news on the homepage. We use it solely to send project updates,
-            never sell it, and delete it on request.
+            <b>Email address</b> — only if you voluntarily sign up for updates. We use it solely for project
+            communications, never sell it, and delete it on request.
           </li>
-        </ul>
-        <P>
-          We never ask for, receive, or store your private keys, seed
-          phrase, or wallet passwords. Never share these with anyone.
-        </P>
+          <li>
+            <b>Affiliate referral data</b> — if you participate in the Affiliate Program, we may associate your
+            wallet or referral identifier with referred wallets and sales for commission calculation.
+          </li>
+        </List>
+        <P>We never ask for, receive, or store private keys, seed phrases, or wallet passwords.</P>
         <SubHeading>3.2 How We Use It</SubHeading>
         <P>
-          To operate and secure the Services, prevent abuse, display
-          balances, gate token-holder features, publish anonymous or
-          aggregated analytics, and communicate about the project.
+          To operate and secure the Services, prevent abuse, display balances, gate features, calculate and pay
+          affiliate commissions, publish anonymous or aggregated analytics, and communicate about the project.
         </P>
         <SubHeading>3.3 Sharing</SubHeading>
         <P>
-          We share information with service providers that host, index,
-          monitor, or protect the Services (e.g. RPC providers, hosting
-          providers, analytics processors). We may disclose information when
-          required by law, subpoena, or to protect the rights, safety, or
-          property of any person.
+          We share information with service providers that host, index, monitor, or protect the Services (such as
+          RPC providers, hosting providers, and analytics processors). We may disclose information when required by
+          law, subpoena, or to protect the rights, safety, or property of any person.
         </P>
-        <SubHeading>3.4 Cookies</SubHeading>
+        <SubHeading>3.4 Cookies &amp; Local Storage</SubHeading>
         <P>
-          We use functional local storage and cookies to keep you connected
-          and to remember settings. Third-party tools we integrate may set
-          their own cookies subject to their own policies.
+          We use functional local storage and cookies to keep you connected and remember settings. Third-party
+          tools we integrate may set their own cookies subject to their own policies.
         </P>
         <SubHeading>3.5 Your Rights</SubHeading>
         <P>
-          Depending on your jurisdiction, you may have the right to access,
-          correct, or delete personal data we hold about you, or to object to
-          certain processing. Contact us using the details below to make a
-          request.
+          Depending on your jurisdiction, you may have the right to access, correct, or delete personal data we
+          hold about you, or to object to certain processing. Contact us at{" "}
+          <a href={`mailto:${LEGAL_EMAIL}`} className="text-accent underline">{LEGAL_EMAIL}</a> to make a request.
+          Blockchain data is permanent and cannot be deleted.
         </P>
-        <SubHeading>3.6 Blockchain Data is Permanent</SubHeading>
+        <SubHeading>3.6 Children&rsquo;s Privacy</SubHeading>
         <P>
-          Transactions on Solana are public and immutable. We cannot delete
-          or alter them.
+          The Services are not directed to children under 13 (or a higher age where required by local law). We do
+          not knowingly collect personal information from children.
         </P>
       </Section>
 
-      <Section id="game" title="4. Game Terms (Moon Rock Run)">
+      <Section id="game" title="4. Game Terms">
         <P>
-          Moon Rock Run is provided for entertainment. Access may be gated by
-          a minimum $CHIMP balance in the connected wallet. Scores are
-          advisory. Leaderboards, rewards, and any economic features are
-          experimental and may be reset, modified, or removed at any time.
-          The Astrochimpz Parties are not liable for any loss of score,
-          ranking, reward, or associated value, whether caused by bug,
-          exploit, downtime, or otherwise.
+          Games (including Moon Rock Run and any future features) are provided for entertainment. Access may be
+          gated by token balance or NFT ownership. Scores, leaderboards, rewards, and economic features are
+          experimental and may be reset, modified, or removed at any time. The Astrochimpz Parties are not liable
+          for any loss of score, ranking, reward, or associated value, whether caused by bug, exploit, downtime, or
+          otherwise.
         </P>
       </Section>
 
       <Section id="contact" title="5. Contact">
+        <P>For legal or privacy requests, contact:</P>
         <P>
-          For legal or privacy requests, reach us through the official
-          Astrochimpz Telegram channel or via published social channels. We
-          will respond as promptly as practicable.
+          <b>Astrochimpz LLC</b>
+          <br />
+          Wyoming Limited Liability Company
+          <br />
+          Email: <a href={`mailto:${LEGAL_EMAIL}`} className="text-accent underline">{LEGAL_EMAIL}</a>
         </P>
+        <P>Or via the official Astrochimpz Telegram channel. We will respond as promptly as practicable.</P>
       </Section>
 
-      <p className="mt-12 text-xs text-muted">
-        By using Astrochimpz you confirm that you have read, understood, and
-        agreed to this Legal document in full, including the waiver of
-        liability above.
+      <Section id="affiliate" title="6. Affiliate Program Terms">
+        <P>
+          The Company offers an optional Affiliate Program under which eligible participants
+          (&ldquo;Affiliates&rdquo;) may earn commissions on qualifying primary sales of NFT Characters, NFT
+          Properties, and (when available) in-game item NFTs made by wallets they successfully refer.
+        </P>
+        <P>
+          <b>Key terms:</b>
+        </P>
+        <List>
+          <li>
+            <b>Commission:</b> 10% of the net sale proceeds received by the Company from a qualifying primary sale
+            made by a wallet that the Affiliate has referred (tracked via referral link, code, or other method
+            published by the Company). Commissions are paid in the same asset received by the Company (or an
+            equivalent asset chosen by the Company) and sent directly to the Affiliate&rsquo;s designated Solana
+            wallet.
+          </li>
+          <li>
+            <b>Qualifying sales:</b> Only primary sales or mints conducted by or through the Company.
+            Secondary-market trades do not generate commissions unless the Company expressly states otherwise.
+          </li>
+          <li>
+            <b>Tracking:</b> Referral attribution is determined solely by the Company&rsquo;s systems (on-chain or
+            off-chain). The Company&rsquo;s records are final.
+          </li>
+          <li>
+            <b>Eligibility:</b> You must be 18 or older, not in a prohibited jurisdiction, and comply with these
+            Terms. The Company may reject or terminate any Affiliate at its discretion.
+          </li>
+          <li>
+            <b>Payouts:</b> Paid automatically or periodically as determined by the Company. Minimum thresholds,
+            timing, and any gas or fee deductions are at the Company&rsquo;s discretion and may be published
+            separately.
+          </li>
+          <li>
+            <b>Taxes:</b> Affiliates are solely responsible for all taxes arising from commissions. The Company may
+            issue tax forms or request information if required by law.
+          </li>
+          <li>
+            <b>Promotion rules:</b> Affiliates must not make misleading claims, guarantee returns, or represent
+            that they are the Company. Any public promotion must comply with applicable advertising laws (including
+            clear disclosure of the affiliate relationship where required). Spam, false advertising, or unlawful
+            marketing is prohibited and grounds for immediate termination and forfeiture of unpaid commissions.
+          </li>
+          <li>
+            <b>Termination &amp; clawback:</b> The Company may modify, suspend, or terminate the Affiliate Program
+            (or any individual Affiliate) at any time. Commissions may be withheld or clawed back for fraud,
+            violation of these Terms, or technical error.
+          </li>
+          <li>
+            <b>No employment or partnership:</b> Participation does not create an employment, agency, partnership,
+            or joint-venture relationship.
+          </li>
+          <li>
+            <b>No guarantees:</b> Commissions are not guaranteed. Referral volume, conversion rates, and future
+            availability of the program are uncertain.
+          </li>
+        </List>
+        <P>By participating in the Affiliate Program you agree to these additional terms.</P>
+      </Section>
+
+      <p className="mt-12 text-sm font-semibold text-foreground/90">
+        By using the Services you confirm that you have read, understood, and agreed to this Legal document in
+        full, including the waiver of liability above.
       </p>
     </div>
   );

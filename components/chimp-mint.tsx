@@ -368,11 +368,22 @@ export function ChimpMint() {
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted">
             <strong className="text-foreground">Mainnet. Real tokens.</strong>{" "}
-            You will send {MINT_PRICE_CHIMP.toLocaleString()} $CHIMP to Astro Corp
+            You will pay {MINT_PRICE_CHIMP.toLocaleString()} $CHIMP
             and receive one Astrochimp NFT, in a single transaction. This can’t be
             undone. You&apos;ll also need a small amount of SOL in this wallet
             (a few thousandths) to cover the network fee and the NFT&apos;s
             on-chain storage rent.
+          </p>
+          <p className="text-xs text-muted">
+            By continuing you agree to the{" "}
+            <a href="/legal/mint-license" target="_blank" rel="noopener" className="text-accent underline">
+              NFT Mint &amp; License Terms
+            </a>{" "}
+            and the{" "}
+            <a href="/legal" target="_blank" rel="noopener" className="text-accent underline">
+              Terms of Service
+            </a>
+            .
           </p>
           <div className="flex gap-2">
             <button className="hud-btn flex-1" onClick={mint}>
