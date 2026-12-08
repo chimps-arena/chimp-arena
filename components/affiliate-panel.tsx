@@ -94,6 +94,13 @@ export function AffiliatePanel({ refCode }: { refCode: string | null }) {
             <span className="ml-1.5">{copied ? "Copied" : "Copy link"}</span>
           </button>
         </div>
+        <p className="text-[11px] text-muted">
+          By sharing your link you agree to the{" "}
+          <a href="/legal#affiliate" target="_blank" rel="noopener" className="text-accent underline">
+            Affiliate Program Terms
+          </a>
+          .
+        </p>
       </div>
 
       {data && data.recent.length > 0 && (

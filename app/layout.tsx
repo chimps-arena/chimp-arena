@@ -113,11 +113,12 @@ export default function RootLayout({
                   <SocialLinks />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
-                  <span>© {new Date().getFullYear()} Astrochimpz</span>
+                  <span>© {new Date().getFullYear()} Astrochimpz LLC</span>
                   <a href={CHART_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Chart</a>
                   <a href={SOLSCAN_TOKEN_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Solscan</a>
                   <a href="/whitepaper" className="hover:text-foreground">Whitepaper</a>
                   <a href="/legal" className="hover:text-foreground">Legal</a>
+                  <a href="/legal/mint-license" className="hover:text-foreground">NFT Mint Terms</a>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted" style={{ borderColor: "var(--hud-edge)" }}>
                   <span className="hud-label">Other web3 games</span>
