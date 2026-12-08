@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     pending = { ...claim, last_valid_block_height: 0 };
   }
 
-  const result = await finalizePropertyPurchase(db, pending, signature);
+  const result = await finalizePropertyPurchase(db, pending, signature, req);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

@@ -22,6 +22,7 @@ import { publicKey as umiPublicKey, type Umi } from "@metaplex-foundation/umi";
 import { findAssociatedTokenPda } from "@metaplex-foundation/mpl-toolbox";
 import { ASTRO_CORP_WALLET, CHIMP_DECIMALS, CHIMP_MINT } from "@/lib/chain/mint-config";
 import { AFFILIATE_BASIS_POINTS } from "@/lib/affiliate-server";
+import { referrerForBuyer } from "@/lib/referral-server";
 import type { supabaseAdmin } from "@/lib/supabase/server";
 
 type Db = ReturnType<typeof supabaseAdmin>;
@@ -47,15 +48,11 @@ export async function stageAffiliateSplit(
   db: Db,
   umi: Umi,
   purchase: { buyer: string; assetAddress: string; kind: "chimp" | "property"; priceBase: bigint },
+  req: Request | null,
 ): Promise<AffiliateSplit | null> {
   if (switchedOff()) return null;
   try {
-    const { data: referral } = await db
-      .from("referrals")
-      .select("referrer_wallet")
-      .eq("referred_wallet", purchase.buyer)
-      .maybeSingle();
-    const affiliate = referral?.referrer_wallet as string | undefined;
+    const affiliate = await referrerForBuyer(db, req, purchase.buyer);
     if (!affiliate || affiliate === purchase.buyer || affiliate === ASTRO_CORP_WALLET) return null;
 
     // Open to every player (founder's call, 2026-12-05). public.affiliates

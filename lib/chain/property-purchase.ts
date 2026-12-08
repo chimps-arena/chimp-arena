@@ -12,6 +12,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { chainEndpoint } from "@/lib/chain/connection";
 import { CHIMP_DECIMALS } from "@/lib/chain/mint-config";
 import { checkPayment, markAffiliatePaid, stagedAffiliateSplit } from "@/lib/affiliate-split";
+import { recordBuyerReferral } from "@/lib/referral-server";
 import { PROPERTIES_COLLECTION } from "@/lib/chain/property-mint-config";
 import { moveIntoCollection } from "@/lib/chain/collection-join";
 import { verifyCreatedAsset } from "@/lib/chain/verify-created-asset";
@@ -48,6 +49,9 @@ export async function finalizePropertyPurchase(
   db: Db,
   pending: PendingPropertyMint,
   signature: string,
+  /** The buyer's own confirm request, when there is one - never another
+   *  visitor's request finishing this purchase on the buyer's behalf. */
+  buyerReq: Request | null = null,
 ): Promise<FinalizeResult> {
   const { property_id: propertyId, wallet, asset_address: assetAddress } = pending;
 
@@ -98,6 +102,10 @@ export async function finalizePropertyPurchase(
     console.error("land confirm: created NFT doesn't match the staged purchase", { propertyId, signature, mismatch });
     return { ok: false, status: 422, error: `NFT doesn't match the staged purchase (${mismatch})` };
   }
+
+  // Credit whoever's link brought a buyer who never signed in, before the
+  // sale is recorded (lib/referral-server.ts).
+  await recordBuyerReferral(db, buyerReq, wallet, affiliatePaid ? (split?.wallet ?? null) : null);
 
   // Replay guard + audit trail. A duplicate means an earlier confirm already
   // recorded it - fall through so a retry can still finish the collection

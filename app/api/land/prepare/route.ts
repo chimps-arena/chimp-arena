@@ -146,7 +146,7 @@ export async function POST(req: Request) {
       assetAddress,
       kind: "property",
       priceBase,
-    });
+    }, req);
     let payment = transferTokens(umi, {
       source: buyerAta,
       destination: astroAta,

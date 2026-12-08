@@ -11,7 +11,7 @@ const chimp = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits
 
 /** Safu Bank's affiliate panel (dev log #21): the player's link and what it has earned. */
 export function AffiliatePanel({ refCode }: { refCode: string | null }) {
-  const [data, setData] = useState<AffiliateSummary | null>(null);
+  const [data, setData] = useState<(AffiliateSummary & { walletReady?: boolean | null }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -70,6 +70,12 @@ export function AffiliatePanel({ refCode }: { refCode: string | null }) {
         </div>
         <p className="text-xs text-muted">
           {error ?? blurb}
+          {!error && data?.approved && data.walletReady === false && (
+            <span className="mt-2 block text-[color:var(--hud-amber)]">
+              This wallet has never held $CHIMP, so commissions can&apos;t be paid into it yet. Get any amount of
+              $CHIMP and automatic payouts switch on.
+            </span>
+          )}
         </p>
 
         <div className="grid grid-cols-3 gap-3">

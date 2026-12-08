@@ -168,7 +168,7 @@ export async function POST(req: Request) {
       assetAddress,
       kind: "chimp",
       priceBase: MINT_PRICE_BASE,
-    });
+    }, req);
 
     let builder = transferTokens(umi, {
       source: buyerAta,

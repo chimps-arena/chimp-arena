@@ -6,6 +6,7 @@ import { moveIntoCollection } from "@/lib/chain/collection-join";
 import { verifyCreatedAsset } from "@/lib/chain/verify-created-asset";
 import { settleDraws } from "@/lib/chain/milestone";
 import { checkPayment, markAffiliatePaid, stagedAffiliateSplit } from "@/lib/affiliate-split";
+import { recordBuyerReferral } from "@/lib/referral-server";
 import { ASTROCHIMPS_COLLECTION, mintPriceBaseAt } from "@/lib/chain/mint-config";
 
 export const runtime = "nodejs";
@@ -128,6 +129,11 @@ export async function POST(req: Request) {
     console.error("mint confirm: created NFT doesn't match the staged mint", { wallet, signature, mismatch });
     return NextResponse.json({ error: `NFT doesn't match the staged mint (${mismatch})` }, { status: 422 });
   }
+
+  // A buyer who never signed in on the site still counts for whoever's
+  // link brought them (lib/referral-server.ts). Before the claim, so the
+  // sale is dated after the referral.
+  await recordBuyerReferral(db, req, wallet, affiliatePaid ? (split?.wallet ?? null) : null);
 
   const { error: claimErr } = await db.from("nft_mint_claims").insert({
     tx_signature: signature,
