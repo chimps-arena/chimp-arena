@@ -7,9 +7,9 @@ export const runtime = "nodejs";
  * Collection art, on Irys like the rest of the NFT images. It must differ
  * from the Astrochimps collection's logo: wallets treat a collection that
  * reuses a known collection's image as a copycat and hide it (dev log #13).
- * Founders Club II's art until the founders' collection artwork is uploaded.
+ * The founders' "Astrochimpz Properties" artwork (1280x1280 WebP).
  */
-const COLLECTION_IMAGE = "https://gateway.irys.xyz/4LWh1aNbMt4i9ajvjeMw2NBzvD3Zs674iugipjnxbw9w";
+const COLLECTION_IMAGE = "https://gateway.irys.xyz/97wpFkxpii3Hhdpsgvksc9GPWiq9uZG2UuHtzboWNEn2";
 
 /** Off-chain metadata for the properties collection itself (not a single NFT). */
 export function GET() {
