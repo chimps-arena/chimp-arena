@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { characterById, HEADSHOT_DAMAGE, RESPAWN_MS, SHOT_DAMAGE, SHOT_RANGE } from "@chimp-arena/shared";
 import { endTalk, npcSpec, npcTalkStore, toggleTalk } from "./npcs";
 import { NewsReader, type NewsIndex } from "./news";
+import { isVouched, orderDrink, shoutOut, stamp, vouch } from "./passport-state";
 import { PropertyPanel } from "./property-panel";
 import { TravelPanel } from "./starports";
 import { chapter1Done, chapter2Done, completeStep, FACTIONS, giveMapTo, isDone, setSponsor, storyStore, TRIAL_CHAMPION, TRIAL_PASS, type StoryState } from "./story-state";
@@ -228,6 +229,16 @@ const SCRIPTS: Record<string, Script> = {
   "std-big-time-danny": {
     intro: "Evening. Chimp Club. Music, people, culture, in that order. Name's Danny. I decide who the rope opens for.",
     topics: [
+      {
+        q: "Put me on the list.",
+        a: () =>
+          isVouched()
+            ? "Lucian says you're good? Lucian has never said that about anybody. Fine. You're on the list: name's in the book, and that's a stamp in your Core Passport. When the doors open, you walk straight past the rope."
+            : "The list is for people somebody will vouch for. Nobody's vouched for you. Lucian's a member, he's standing right over there. Start with him.",
+        onAsk: () => {
+          if (isVouched()) stamp("club");
+        },
+      },
       { q: "Can I come in?", a: () => "Not tonight. The floor is being finished and the owner wants it perfect. Look through the doors all you like: chandeliers are lit, the bar is stocked. When it opens, you'll hear it from the plaza." },
       { q: "What is this place?", a: () => "The best address in the Core. One building, two entrances, and a rope line that has turned away sector governors. It's a property like any other on the market: somebody owns it, and it shows their name out front." },
       { q: "Who gets past the rope?", a: () => "Members, their guests, and anybody who walks up like they belong. That last group is smaller than they think." },
@@ -236,6 +247,11 @@ const SCRIPTS: Record<string, Script> = {
   "rare-lucian": {
     intro: "Lucian. You'll forgive me if I don't get up; I'm not sitting down. Waiting on the doors, same as you.",
     topics: [
+      {
+        q: "Will you vouch for me?",
+        a: () => "For you? Hm. You asked politely and you looked at the building before you looked at me. That's better than most. Tell Danny that Lucian says you're good. He won't believe you, which is half the fun.",
+        onAsk: () => vouch(),
+      },
       { q: "Is it worth the wait?", a: () => "Listen. Hear that through the glass? When the room is full you feel the bass in the steps. There is nowhere else in the Core worth dressing for." },
       { q: "Any advice for a newcomer?", a: () => "See the city first. The Neon Cantina for stories, the Gravity Well for a quiet drink under the lamps, and this place when you want to be seen. And read the name boards: every lot belongs to somebody." },
     ],
@@ -251,6 +267,11 @@ const SCRIPTS: Record<string, Script> = {
     intro: "Hi! Alisa. That's my place up there, Loft L09. Mind the stairs, the third one from the top sings.",
     topics: [
       { q: "You live in the Core?", a: () => "Best spot in it. Up on the deck you're above the noise, the lights go on at dusk, and the view runs clear across the plaza to the tower. A loft is a property like the bars and the club, just one somebody sleeps in." },
+      {
+        q: "Can I meet the cat?",
+        a: () => "You can try. Stand at the foot of the stairs and say her name like you mean it. ... She looked at you! She never looks at anyone. That's approval. I'm stamping your Core Passport before she changes her mind.",
+        onAsk: () => stamp("loft"),
+      },
       { q: "Whose cat is that?", a: () => "Nobody's. Astrokitty moved onto the terrace one night and has been supervising ever since. Don't tell her the rug isn't hers." },
       { q: "Where should I go tonight?", a: () => "Depends on the mood. Loud: the Chimp Club, if Danny likes your face. Easy: the Gravity Well, under the lamps. Stories: the Neon Cantina, any stool but the named ones." },
     ],
@@ -259,6 +280,11 @@ const SCRIPTS: Record<string, Script> = {
     intro: "Sneako. Third box up, the one with the good signal. You looking, buying, or lost?",
     topics: [
       { q: "What is The Box?", a: () => "Eight containers, three floors, one staircase and no two neighbours who agree on the music. Cheapest roof in the Core and the best view of the tower. It's a property: someone owns the whole stack." },
+      {
+        q: "Got a spare can?",
+        a: () => "Might have. Round the back, low on the grey box, where the crew won't see it till morning. Keep it small and keep it yours. Done already? Not bad. That's a stamp in your Core Passport, and I never saw you.",
+        onAsk: () => stamp("box"),
+      },
       { q: "Who painted the chimp?", a: () => "Nobody saw. One morning the yellow box had a crown on it, the next night it had a face. Astrocorp sent a crew to scrub it. They took photos and left." },
       { q: "Any tips?", a: () => "Stay in the Core if you like your gear. Outside the wall, whatever you carry is whatever somebody else wants. And don't stand under the laundry." },
     ],
@@ -275,6 +301,14 @@ const SCRIPTS: Record<string, Script> = {
     topics: [
       { q: "What is this place?", a: () => "The Broadcast Station. News, events, creators, community, always on. Everything that happens in Astroworld goes up that dish and out to the sector. The marquee never stops, and neither do I." },
       { q: "What's the big story?", a: () => "Kill Boy Tommy, still. Half the sector is hunting him and nobody has a clean shot of his face. Bring me footage and I'll make you famous. For today: read Astro-News at the stand by the Rover Showroom." },
+      {
+        q: "Can I get a shout-out?",
+        a: () => "For a new face in the Core? Always. Asher, put them on the band! Look up: your name's going round the building for the next minute. You've been out live, and that's a stamp in your Core Passport.",
+        onAsk: () => {
+          shoutOut();
+          stamp("station");
+        },
+      },
       { q: "How do I get on air?", a: () => "Do something worth filming. Win in the Arena, top the leaderboard, own a landmark. The leaderboards are the first thing I check every morning." },
     ],
   },
@@ -288,6 +322,11 @@ const SCRIPTS: Record<string, Script> = {
   "rare-deezy-chimp": {
     intro: "Welcome to the Orbital Drift. Food, fuel, stories, all crews welcome. Pull up a stool, just not one of the named ones.",
     topics: [
+      {
+        q: "Can I sign a stool?",
+        a: () => "Not one of the five. But there's a sixth out back with room on it. Here's the marker. Small letters, the crew likes to pretend they were first. Done? You're in the book: that's a stamp in your Core Passport.",
+        onAsk: () => stamp("cantina"),
+      },
       { q: "Why do the stools have names?", a: () => "Austin, Smile, zee, Omah, davvycole. First crew through the door, back when this was a pipe and a crate. They signed their seats and nobody has dared sand them off." },
       { q: "What's on the shelves?", a: () => "One bottle for every face in the collection. Commons on the bottom, Rares glowing in the middle, the five One of Ones up top where nobody can reach without asking." },
       { q: "What should I order?", a: () => "Rim Whiskey if you've had a day. Zero-G Stout if you're staying. Dockburger and Spice Noodles if you're hungry. The kitchen opens with the item shop; for now the menu is for reading." },
@@ -304,6 +343,22 @@ const SCRIPTS: Record<string, Script> = {
     intro: "Good evening. Eva. Welcome to the Gravity Well. Good drinks, bolder apes. Mind the lamps, they like to sway.",
     topics: [
       { q: "What's special here?", a: () => "The ring. Eight lamps over the bar, a different colour in each, and not one of them hangs straight. People say it's the station's gravity. I say it's the atmosphere." },
+      {
+        q: "A Nebula Tonic, please.",
+        a: () => "One Nebula Tonic, in the round flask so it stays put. Hold it under the ring and watch it change colour. That's on the house tonight, and it's a stamp in your Core Passport.",
+        onAsk: () => {
+          orderDrink("Nebula Tonic", "#b56bff");
+          stamp("lounge");
+        },
+      },
+      {
+        q: "Make it a Chimp Fizz.",
+        a: () => "Chimp Fizz, pink and loud. Mind the bubbles, they go up your nose and keep going. Enjoy it under the lamps.",
+        onAsk: () => {
+          orderDrink("Chimp Fizz", "#ff5fc8");
+          stamp("lounge");
+        },
+      },
       { q: "What do you serve?", a: () => "Zero-G drinks. Orbit Ale, Nebula Tonic, Astro Rum, Lunar Brew and Chimp Fizz, in a round flask so nothing floats off. The bar opens properly with the item shop." },
       { q: "And the lounge?", a: () => "Red booths along the window, mirror balls overhead, same planet, different people. It's the quiet bar. The loud one is across the plaza with a rope out front." },
     ],

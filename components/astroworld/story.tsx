@@ -11,6 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { npcTalkStore } from "./npcs";
 import { CHAPTER_1, CHAPTER_2, CHAPTER_3, CHAPTER_4, chapter1Done, chapter2Done, chapter3Done, completeStep, FACTIONS, finishIntro, isDone, RACE_GOLD_MS, storyStore, type Faction, type StoryState } from "./story-state";
 import { lapTime } from "./grand-prix";
+import { Passport } from "./passport";
 
 const INTRO: { title: string; text: string }[] = [
   {
@@ -172,6 +173,7 @@ export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }
           {s.mapTo && <Reputation s={s} />}
         </div>
       )}
+      <Passport open={open} />
     </div>
   );
 }

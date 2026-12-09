@@ -34,6 +34,26 @@ export function marqueeTile(img: HTMLImageElement) {
   return t;
 }
 
+/** The marquee while a shout-out is running: SHOUT-OUT | <name> | LIVE. Same size as marqueeTile, so it tiles the same way. */
+export function shoutTile(img: HTMLImageElement, name: string) {
+  const [c, g] = canvas(2048, 256);
+  const bg = g.createLinearGradient(0, 0, c.width, 0);
+  bg.addColorStop(0, "#4a0f52");
+  bg.addColorStop(0.5, "#2a1466");
+  bg.addColorStop(1, "#4a0f52");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+  crown(g, img, 150, 128, 210, PINK, "#ff8ff0");
+  neonText(g, "SHOUT-OUT", 590, 132, 104, PINK, hud());
+  const who = name.toUpperCase().slice(0, 26);
+  g.font = `400 132px ${hud()}`;
+  const size = Math.floor(132 * Math.min(1, 900 / g.measureText(who).width));
+  neonText(g, who, 1480, 132, size, CYAN, hud());
+  g.fillStyle = "#cfe9ff";
+  for (const x of [965, 2000]) g.fillRect(x, 60, 5, 136);
+  return finish(c);
+}
+
 /** Sign over the doors: gold crown, CHIMP ARENA, BROADCAST STATION. */
 export function broadcastSign(img: HTMLImageElement) {
   const [c, g] = canvas(2048, 384);

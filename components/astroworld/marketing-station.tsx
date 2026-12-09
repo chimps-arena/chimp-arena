@@ -14,14 +14,15 @@
  * y 4.1..5.1; walls x -4.35 / 4.92, back z -3.63, glass front z 2.11, sign
  * band over the doors z 2.33; roof y 5.22; dish centre about (-0.5, 7.9, 0.5).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { HeroModel } from "./hero-model";
 import { loadCrown } from "./neon-cantina-signs";
 import { boxPanel } from "./box-signs";
 import { clubBanner } from "./founders-club-signs";
-import { broadcastSign, dishCrown, listPanel, liveScreen, marqueeTile } from "./station-signs";
+import { broadcastSign, dishCrown, listPanel, liveScreen, marqueeTile, shoutTile } from "./station-signs";
+import { passportStore } from "./passport-state";
 import { Banner, neon, Sign, Tube, type Seg } from "./founders-club-parts";
 
 export const STATION_URL = "/models/env/marketing-station.glb";
@@ -180,9 +181,32 @@ function useSigns() {
   return maps;
 }
 
+/** While a player's shout-out is running (see passport-state.ts), the marquee carries their name. */
+function useShoutTile() {
+  const name = useSyncExternalStore(passportStore.subscribe, () => passportStore.get().shout?.name ?? null, () => null);
+  const [tile, setTile] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    if (!name) return;
+    let live = true;
+    let made: THREE.Texture | null = null;
+    loadCrown().then((img) => {
+      if (!live) return;
+      made = shoutTile(img, name);
+      setTile(made);
+    });
+    return () => {
+      live = false;
+      made?.dispose();
+      setTile(null);
+    };
+  }, [name]);
+  return name ? tile : null;
+}
+
 export function MarketingStation({ signs = true }: { signs?: boolean }) {
   const loaded = useSigns();
   const m = signs ? loaded : null;
+  const shout = useShoutTile();
   return (
     <group>
       <HeroModel url={STATION_URL} width={SPAN} span="max" tone={0.85} />
@@ -191,7 +215,7 @@ export function MarketingStation({ signs = true }: { signs?: boolean }) {
       <Blinkers />
       {m && (
         <>
-          <Marquee tile={m.tile} />
+          <Marquee tile={shout ?? m.tile} />
           {/* front */}
           <Sign at={[-0.25, 3.5, 2.38]} size={[4.2, 0.79]} map={m.sign} glow={1.15} />
           <Sign at={[-3.62, 2.2, 2.28]} size={[0.92, 1.72]} map={m.left} glow={1.1} />
