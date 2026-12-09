@@ -19,6 +19,7 @@ import { MoltenFlow } from "./molten-flow";
 import { NameBoard } from "./name-board";
 import { CoreNeon } from "./core-neon";
 import { ModelErrorBoundary } from "./model-error-boundary";
+import { quality } from "./quality";
 import { NeonCantina } from "./neon-cantina";
 import { GravityWellLounge } from "./gravity-well-lounge";
 import { FoundersClub } from "./founders-club";
@@ -614,16 +615,22 @@ export const Building = memo(function Building({
   const code = useMemo(() => arch(accent), [arch, accent]);
   const pieces = modelPiecesFor(prop.type, prop.id);
   const hero = HERO_BUILDINGS[prop.id];
+  // Low graphics (phones): a hero build is only downloaded once you've walked
+  // up to it; until then its code stand-in shows. Keeps memory down at load.
+  const [heroWanted, setHeroWanted] = useState(() => !quality().lazyHeroes);
+  if (hero && !heroWanted && near) setHeroWanted(true);
   // Hero build or team model when there is one; the code archetype stands in while it loads.
   // A model that fails to download falls back to the code building instead of crashing the game.
   const body = hero ? (
     <>
-      <group visible={!simple}>
-        <ModelErrorBoundary fallback={code} what={`building model (${prop.id})`}>
-          <Suspense fallback={code}>{hero()}</Suspense>
-        </ModelErrorBoundary>
-      </group>
-      {simple && code}
+      {heroWanted && (
+        <group visible={!simple}>
+          <ModelErrorBoundary fallback={code} what={`building model (${prop.id})`}>
+            <Suspense fallback={code}>{hero()}</Suspense>
+          </ModelErrorBoundary>
+        </group>
+      )}
+      {(simple || !heroWanted) && code}
     </>
   ) : pieces ? (
     <ModelErrorBoundary fallback={code} what={`building model (${prop.id})`}>

@@ -83,6 +83,7 @@ import { fetchNews, NEWS_SPOTS, NewsKiosk, type NewsIndex } from "./news";
 import { exchangeColliders } from "./items";
 import { Effects, fx, RoverModel } from "./fx";
 import { GearModel } from "./gear";
+import { autoDropToLow, nextChoice, quality, qualityStore, setQualityChoice } from "./quality";
 import { DrivenRover, ShowroomLot, ShowroomStar, SkyTraffic } from "./vehicles";
 
 const SHOWROOM_ROVER = <ShowroomStar fallback={<RoverModel color="#a855f7" />} />;
@@ -809,10 +810,11 @@ const QA_HOOKS = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLI
 
 /* ============================== buildings ============================== */
 
-/** Lots closer than this get every detail (signs, boards, pedestals, hero builds). */
-const LOT_DETAIL_M = 150;
-/** Lots further than this are hidden: deep in the fog (160-700 m) they're a faint smudge. */
-const LOT_HIDE_M = 520;
+/*
+ * Lots closer than quality().lotDetail get every detail (signs, boards,
+ * pedestals, hero builds); further than quality().lotHide they're hidden, a
+ * faint smudge in the deep fog. 150 / 520 m on high, 90 / 360 m on low.
+ */
 
 /**
  * Per-lot level of detail, run a few times a second (outside the component:
@@ -834,18 +836,19 @@ function updateLotDetail(
 ) {
   const simple = new Set<string>();
   const hidden = new Set<string>();
+  const { lotDetail, lotHide } = quality();
   for (const p of props) {
     const at = places.get(p.id);
     if (!at) continue;
     const d = Math.hypot(at.x - cam.x, at.z - cam.z);
     const g = groups.get(p.id);
-    if (d > LOT_HIDE_M) {
+    if (d > lotHide) {
       hidden.add(p.id);
       simple.add(p.id);
-    } else if (d > LOT_DETAIL_M) simple.add(p.id);
+    } else if (d > lotDetail) simple.add(p.id);
     if (!g) continue;
     g.visible = !hidden.has(p.id);
-    if (d <= LOT_DETAIL_M) g.matrixWorldAutoUpdate = true;
+    if (d <= lotDetail) g.matrixWorldAutoUpdate = true;
     else {
       g.matrixWorldAutoUpdate = false;
       if (g.visible) g.updateMatrixWorld(true);
@@ -865,7 +868,7 @@ function PropertyField({ props, places }: { props: WorldProperty[]; places: Map<
   const near = view.near;
   const tick = useRef(0);
   // Level of detail by distance: full detail close by, the building alone
-  // further out, nothing in the deep fog (see LOT_DETAIL_M / LOT_HIDE_M).
+  // further out, nothing in the deep fog (see quality.ts).
   const [far, setFar] = useState<{ simple: Set<string>; hidden: Set<string> }>({ simple: new Set(), hidden: new Set() });
   const lotGroups = useRef(new Map<string, THREE.Group>());
   const accent = useMemo(() => {
@@ -1245,6 +1248,55 @@ interface World3DProps {
   getRespawn: () => HubRespawnMessage | null;
 }
 
+/**
+ * Auto quality's safety net: if the frame rate stays under 24 fps on high for
+ * two 4-second windows in a row (after the first 12 s, while models are still
+ * loading), drop to low. Only in Auto: a player who picked High keeps it.
+ */
+const GUARD = { t: 0, frames: 0, slow: 0, since: 0 };
+function guardFrame(dt: number) {
+  GUARD.since += dt;
+  if (GUARD.since < 12) return;
+  GUARD.t += dt;
+  GUARD.frames++;
+  if (GUARD.t < 4) return;
+  const fps = GUARD.frames / GUARD.t;
+  GUARD.t = 0;
+  GUARD.frames = 0;
+  GUARD.slow = fps < 24 ? GUARD.slow + 1 : 0;
+  if (GUARD.slow >= 2 && autoDropToLow()) GUARD.slow = 0;
+}
+
+function FrameGuard() {
+  useFrame((_, dt) => guardFrame(Math.min(dt, 0.5)));
+  return null;
+}
+
+/** HUD button: Auto → High → Low graphics. */
+function QualityButton() {
+  const s = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer);
+  const label = s.choice === "auto" ? `Auto (${s.settings.tier === "high" ? "High" : "Low"})` : s.choice === "high" ? "High" : "Low";
+  const why =
+    s.choice !== "auto"
+      ? ""
+      : s.autoDropped
+        ? " - lowered because the frame rate was poor"
+        : s.autoReason
+          ? ` - low for this device (${s.autoReason})`
+          : "";
+  return (
+    <button
+      type="button"
+      onClick={() => setQualityChoice(nextChoice(s.choice))}
+      className="rounded-lg border border-white/30 bg-black/70 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/90"
+      aria-label={`Graphics: ${label}`}
+      title={`Graphics: ${label}${why}. Click to change.`}
+    >
+      ⚙<span className="hidden sm:inline"> {label}</span>
+    </button>
+  );
+}
+
 const World3D = memo(function World3D({
   room,
   ids,
@@ -1263,14 +1315,18 @@ const World3D = memo(function World3D({
   getRespawn,
 }: World3DProps) {
   const state = room?.state as HubState | undefined;
+  const q = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer).settings;
+  // Antialiasing can only be chosen when the canvas is made: it follows the
+  // quality at load time (a High/Low switch applies it on the next visit).
+  const [antialias] = useState(() => quality().antialias);
   return (
     <Canvas
       // isolate: drei <Html> labels use huge z-indexes; this keeps them all
       // below the HUD, map and menus, which are siblings of the canvas.
       className="!absolute inset-0 isolate z-0"
       camera={{ fov: 70, near: 0.1, far: 3200, position: [0, 20, 40] }}
-      dpr={[1, 1.6]}
-      gl={{ toneMappingExposure: 1.15 }}
+      dpr={q.dpr}
+      gl={{ toneMappingExposure: 1.15, antialias, powerPreference: "high-performance" }}
       onCreated={({ gl, scene }) => {
         // Checking every shader for errors forces the browser to finish each
         // compile on the spot (seconds of stutter while the world loads).
@@ -1280,7 +1336,8 @@ const World3D = memo(function World3D({
       }}
     >
       <color attach="background" args={["#120c2a"]} />
-      <fog attach="fog" args={["#3a2760", 160, 700]} />
+      <fog key={q.tier} attach="fog" args={["#3a2760", q.fog[0], q.fog[1]]} />
+      <FrameGuard />
       <WorldLighting />
       {/*
         Last safety net: every model already has its own fallback, but if anything
@@ -1579,6 +1636,7 @@ function LiveHud({
         >
           {muted ? "🔇" : "🔊"}
         </button>
+        <QualityButton />
       </div>
       <div className="pointer-events-none flex flex-col items-end gap-1">
         {recentKills.map((k) => (

@@ -12,24 +12,27 @@
  * double-mount would otherwise leave the frame loop holding a disposed one
  * (black screen).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { qualityStore } from "./quality";
 
 /**
- * The game's glow: desktop only. Phones and tablets (coarse pointer) skip it
- * to keep their frame rate; their neon is still bright, just without halos.
+ * The game's glow: High graphics only. Phones, tablets and Low graphics skip
+ * it to keep their frame rate; their neon is still bright, just without halos.
  */
 export function GameBloom() {
-  // ?bloom=0 turns it off (for speed comparisons and very weak GPUs).
-  const [on] = useState(
+  // ?bloom=0 turns it off (for speed comparisons). Low graphics (phones, weak
+  // GPUs: see quality.ts) skips it too, and it follows a High/Low switch live.
+  const [allowed] = useState(
     () => typeof window !== "undefined" && !window.matchMedia("(pointer: coarse)").matches && new URLSearchParams(window.location.search).get("bloom") !== "0",
   );
-  return on ? <Bloom /> : null;
+  const q = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer);
+  return allowed && q.settings.bloom ? <Bloom /> : null;
 }
 
 export function Bloom({ strength = 0.55, radius = 0.4, threshold = 1 }: { strength?: number; radius?: number; threshold?: number }) {
