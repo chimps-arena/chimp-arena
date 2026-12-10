@@ -11,8 +11,9 @@ export const metadata: Metadata = {
 /**
  * Astrochimpz LLC's legal terms, as supplied by the founders (document
  * dated December 6, 2026; devlog #37). The wording is theirs and is kept
- * as written - change it only from a new founder-supplied document, and
- * update LEGAL_UPDATED with it. The NFT Mint & License Terms are a
+ * as written, with one marked addition (the referral cookie in 3.4) -
+ * change it only from a new founder-supplied document, and update
+ * LEGAL_UPDATED with it. The NFT Mint & License Terms are a
  * separate document at /legal/mint-license.
  */
 export default function LegalPage() {
@@ -184,6 +185,11 @@ export default function LegalPage() {
         <P>
           We use functional local storage and cookies to keep you connected and remember settings. Third-party
           tools we integrate may set their own cookies subject to their own policies.
+        </P>
+        {/* Added to the founders' text (2026-12-10) so the policy names what the site really sets. */}
+        <P>
+          If you arrive through an affiliate&rsquo;s link, a referral cookie remembers that link for up to 30 days
+          so the affiliate can be credited if you create an account or make a purchase.
         </P>
         <SubHeading>3.5 Your Rights</SubHeading>
         <P>

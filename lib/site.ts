@@ -7,7 +7,7 @@
 export const SITE_ORIGIN = "https://astrochimpz.com";
 export const SITE_NAME = "Astrochimpz";
 export const SITE_DESCRIPTION =
-  "Astrochimpz is a play-to-earn space game on Solana. Run daily missions, rep your crew, mint Astrochimp NFTs and own property in the Belt with $CHIMP.";
+  "Astrochimpz is a space game on Solana. Run daily missions, rep your crew, mint Astrochimp NFTs and own property in the Belt with $CHIMP.";
 
 /** Public pages, for the sitemap. */
 export const PUBLIC_PAGES: { path: string; priority: number }[] = [
