@@ -17,6 +17,7 @@ import { CollectionBottles } from "./neon-cantina-bottles";
 import * as THREE from "three";
 import { banner, coldFuelPoster, crownPanel, languagePanel, loadCrown, mainSign, menuBoard, ORBITAL_DRIFT, screen, stoolSkin } from "./neon-cantina-signs";
 import { ModelErrorBoundary } from "./model-error-boundary";
+import { NeonCantinaRoom } from "./neon-cantina-room";
 
 export const NEON_CANTINA_URL = "/models/env/neon-cantina.glb";
 export const WIDTH = 12;
@@ -526,6 +527,7 @@ export function NeonCantina({ signs = true }: { signs?: boolean }) {
       <PendantLamps />
       <WetFloor />
       <Haze />
+      <NeonCantinaRoom />
       {m && (
         <>
           <Overlay spot={LAYOUT.main} map={m.main} />

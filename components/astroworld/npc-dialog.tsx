@@ -339,6 +339,15 @@ const SCRIPTS: Record<string, Script> = {
       { q: "Best seat in the house?", a: () => "Second from the right. Don't tell Omah." },
     ],
   },
+  "rare-soloman": {
+    intro: "Soloman. Pull up a booth. Out front they sell food and fuel. Back here we deal in the third thing on the sign: stories.",
+    topics: [
+      { q: "What is this room?", a: () => "The Story Room. Every crew that drinks at the Orbital Drift ends up on that wall sooner or later. Forty-seven faces so far, and one empty frame at the end. The house says it's waiting for somebody. Could be you." },
+      { q: "Tell me a story.", a: () => "Out in the Old Strike there's a starliner lying on its side. Came down with a full passenger list and a hold nobody has ever opened. Crews go out to look and come back quiet. Go and see it. Then come and tell me what you think happened, because I collect versions." },
+      { q: "Another one.", a: () => "Deep Basin. There's a garden down there nobody planted: crystals taller than a rover, growing in rows. Miners say they hum when the wind drops. I say take a friend and don't break anything off." },
+      { q: "What's on the jukebox?", a: () => "Three records and a hum. It changes colour when it likes a song, which is all of them. Nobody remembers putting it there." },
+    ],
+  },
   "rare-eva": {
     intro: "Good evening. Eva. Welcome to the Gravity Well. Good drinks, bolder apes. Mind the lamps, they like to sway.",
     topics: [

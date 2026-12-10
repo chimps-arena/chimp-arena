@@ -234,6 +234,15 @@ export function npcSpecs(props: WorldProperty[], places: Map<string, Placement>)
       speed: 0.9,
       phase: 4,
     });
+    // In the Story Room behind the bar (neon-cantina-room.tsx): paces between the crew wall and the booths.
+    out.push({
+      key: "cantina-storyteller",
+      characterId: "rare-soloman",
+      role: "Orbital Drift · Storyteller",
+      route: { kind: "line", a: atLot(cantina, [-2.6, -3.75]), b: atLot(cantina, [3.2, -3.75]), pause: 14 },
+      speed: 0.7,
+      phase: 2,
+    });
   }
   const lounge = places.get("core-gravity-well");
   if (lounge) {

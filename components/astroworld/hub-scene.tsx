@@ -15,6 +15,7 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html } from "./drei-html";
+import { hasInterior, keepCameraInRoom, placeInteriors, pushOutOfWalls } from "./interiors";
 import * as THREE from "three";
 import { Callbacks, Client, CloseCode, type Room } from "@colyseus/sdk";
 import {
@@ -444,6 +445,7 @@ function stepLocal(c: LocalCtx, rawDt: number) {
       st.z = cz + (dz / d) * min;
     }
   }
+  pushOutOfWalls(st, bodyR); // walk-in buildings: real walls and a door (interiors.ts)
 
   // If the server disagrees by a lot (rejected moves, lag), trust it.
   if (alive && Math.hypot(me.x - st.x, me.z - st.z) > 6 && now - st.lastSent.at > 600) {
@@ -568,6 +570,7 @@ function stepLocal(c: LocalCtx, rawDt: number) {
     lookAt = face;
   }
   desired.y = Math.max(groundHeight(desired.x, desired.z) + 0.5, desired.y);
+  if (view !== "first") keepCameraInRoom(pivot, desired, gy);
   if (!st.camInit || view === "first") {
     camera.position.copy(desired);
     st.camInit = true;
@@ -1876,6 +1879,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
 
   const places = useMemo(() => layoutProperties(props), [props]);
   const placeList = useMemo(() => [...places.values()], [places]);
+  useEffect(() => placeInteriors(places), [places]);
   // Walking obstacles and bullet cover in one list (heights stop bullets; see shared buildingCover).
   const colliders = useMemo<Cover[]>(
     () => [
@@ -1894,7 +1898,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       ...exchangeColliders(),
       ...props.flatMap((p) => {
         const at = places.get(p.id);
-        return at ? [buildingCover(at, p.type)] : [];
+        return at && !hasInterior(p.id) ? [buildingCover(at, p.type)] : [];
       }),
     ],
     [props, places],
