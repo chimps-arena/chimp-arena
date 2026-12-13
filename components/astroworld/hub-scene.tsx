@@ -91,6 +91,7 @@ import { StaticMatrices } from "./static-matrices";
 import { gunFeel } from "./gun-feel";
 import { DrivenRover, ShowroomLot, ShowroomStar, SkyTraffic } from "./vehicles";
 import { inputMode, useTouchMode } from "./input-mode";
+import { AIM_ASSIST, nearestToCrosshair, type AssistTarget } from "./aim-assist";
 import { emptyTouchInput, TouchControls, useFullscreen, usePhoneScreen, type TouchInput } from "./touch-controls";
 
 const SHOWROOM_ROVER = <ShowroomStar fallback={<RoverModel color="#a855f7" />} />;
@@ -344,6 +345,8 @@ interface LocalCtx {
 }
 
 const vrOffset = new THREE.Vector3();
+const assistDir = new THREE.Vector3();
+const assistSelf = new THREE.Vector3();
 /** Hold the first-person rifle at the bottom right of the view (centred when aiming), with a little recoil. */
 function placeViewRifle(g: THREE.Group, camera: THREE.Camera, show: boolean, aiming: boolean, sinceShot: number) {
   g.visible = show;
@@ -366,8 +369,23 @@ function stepLocal(c: LocalCtx, rawDt: number) {
 
   const aiming = (st.aiming || touch.aim) && !rover && alive;
 
-  // Touch look (slower while aiming, like the mouse).
-  const lookK = TOUCH_LOOK_SENS * (aiming ? 0.55 : 1);
+  // Touch aim assist (aim-assist.ts): who, if anyone, is near the crosshair right now?
+  let assist: AssistTarget | null = null;
+  if (AIM_ASSIST.on && inputMode.get() && alive && !rover && st.view !== "face" && !inSafeZone(st.x, st.z)) {
+    const others: { x: number; y: number; z: number }[] = [];
+    (room.state as HubState).players?.forEach((p, id) => {
+      if (id === room.sessionId || !p.alive) return;
+      others.push({ x: p.x, y: groundHeight(p.x, p.z) + p.y + (p.mode === "rover" ? 1.4 : 1.15), z: p.z });
+    });
+    if (others.length > 0) {
+      camera.getWorldDirection(assistDir);
+      const selfDist = camera.position.distanceTo(assistSelf.set(st.x, groundHeight(st.x, st.z) + st.y + 1.4, st.z));
+      assist = nearestToCrosshair(camera.position, assistDir, others, selfDist + 0.5, SHOT_RANGE + selfDist);
+    }
+  }
+
+  // Touch look (slower while aiming, like the mouse, and when the crosshair is near a target).
+  const lookK = TOUCH_LOOK_SENS * (aiming ? 0.55 : 1) * (assist && assist.angle < AIM_ASSIST.slowCone ? AIM_ASSIST.slow : 1);
   if (st.view === "face" && !rover) {
     // Face view: the drag swings the camera around you; you don't turn.
     st.orbit -= touch.look.dx * lookK;
@@ -509,9 +527,13 @@ function stepLocal(c: LocalCtx, rawDt: number) {
       st.ammo--;
       poseIn.sinceShot = 0;
       const spread = aiming ? 0.004 : st.crouch ? 0.012 : 0.022 + Math.min(speedNow, 9) * 0.004;
-      const dir = camDir
+      // Touch: a shot fired with the crosshair almost on someone is pulled onto them (aim-assist.ts).
+      const pulled = touch.fire && assist !== null && assist.angle < AIM_ASSIST.pullCone;
+      const aimDir = pulled && assist ? assist.point.clone().sub(camera.position).normalize() : camDir;
+      const sp = pulled ? spread * 0.5 : spread;
+      const dir = aimDir
         .clone()
-        .add(new THREE.Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread))
+        .add(new THREE.Vector3((Math.random() - 0.5) * sp, (Math.random() - 0.5) * sp, (Math.random() - 0.5) * sp))
         .normalize();
       // What's under the crosshair? Nearest other player along the camera ray.
       const camPos = camera.position;
@@ -2254,6 +2276,17 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       )}
 
       {picking && <CharacterPicker current={skin} owned={owned} onPick={pickSkin} onClose={() => setPicking(false)} />}
+
+      {/* joining: one calm screen instead of a half-built world with dead controls */}
+      {status === "connecting" && !room && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#07051a]/90 text-white backdrop-blur-sm">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-violet-400/30 border-t-violet-300" />
+          <div className="text-center">
+            <div className="text-sm font-black uppercase tracking-[0.3em] text-violet-200">Astroworld</div>
+            <div className="mt-1 text-xs text-white/60">Landing in the Core…</div>
+          </div>
+        </div>
+      )}
 
       {/* connection problems */}
       {status === "offline" && (
