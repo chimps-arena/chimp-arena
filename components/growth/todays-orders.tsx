@@ -118,7 +118,7 @@ export function NewPilotChecklist({ me }: { me: MeResponse }) {
     { done: flags.telegram, label: "Join the Telegram: brag, trash-talk other crews, get news first", action: <JoinTelegram className="hud-btn hud-btn-ghost !px-3 !py-1.5 !text-[0.65rem]" /> },
     {
       done: flags.shared,
-      label: "Share your pilot card. Pilots who join through your link count as yours",
+      label: "Share your pilot card. Pilots who join through your link count as yours, and you earn 10% when they buy",
       action: (
         <ShareBrag
           refCode={me.growth?.refCode ?? null}

@@ -106,3 +106,46 @@ export async function recordBuyerReferral(
     console.error("recordBuyerReferral failed", e);
   }
 }
+
+/**
+ * A guest who connects a wallet becomes a different account, with a
+ * different share code - so everyone who joined through the links they
+ * posted as a guest would stay credited to an account that can never be
+ * paid. Call at wallet sign-in when the same browser was signed in as
+ * `guest`: the guest's referrals move to the wallet account, and a
+ * brand-new wallet account also takes over the guest's share code, so
+ * those old links keep crediting the wallet from then on. (An existing
+ * wallet account keeps its own code; only the referrals move.)
+ *
+ * The caller has proven both identities: the wallet by signature, the
+ * guest by its httpOnly session cookie. Never throws.
+ */
+export async function adoptGuestReferrals(db: Db, guest: string, wallet: string, newAccount: boolean): Promise<void> {
+  if (!guest.startsWith("guest_") || guest === wallet) return;
+  try {
+    // The wallet may itself have arrived through the guest's own link:
+    // that would become a self-referral, so it is dropped, not moved.
+    await db.from("referrals").delete().eq("referrer_wallet", guest).eq("referred_wallet", wallet);
+    await db.from("referrals").update({ referrer_wallet: wallet }).eq("referrer_wallet", guest);
+
+    if (!newAccount) return;
+    const [{ data: g }, { data: w }] = await Promise.all([
+      db.from("players").select("ref_code").eq("wallet", guest).maybeSingle(),
+      db.from("players").select("ref_code").eq("wallet", wallet).maybeSingle(),
+    ]);
+    if (!g?.ref_code || !w?.ref_code || !isRefCode(g.ref_code) || !isRefCode(w.ref_code)) return;
+    // ref_code is unique, so swap through a spare value: guest -> spare,
+    // wallet -> guest's old code, guest -> wallet's old (never shared) code.
+    const spare = [...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const step1 = await db.from("players").update({ ref_code: spare }).eq("wallet", guest);
+    if (step1.error) return;
+    const step2 = await db.from("players").update({ ref_code: g.ref_code }).eq("wallet", wallet);
+    if (step2.error) {
+      await db.from("players").update({ ref_code: g.ref_code }).eq("wallet", guest);
+      return;
+    }
+    await db.from("players").update({ ref_code: w.ref_code }).eq("wallet", guest);
+  } catch (e) {
+    console.error("adoptGuestReferrals failed", e);
+  }
+}

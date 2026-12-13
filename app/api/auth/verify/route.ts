@@ -9,7 +9,8 @@ import {
 } from "@/lib/auth/solana-verify";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { DEFAULT_HANDLE } from "@/lib/game/config";
-import { recordReferral } from "@/lib/referral-server";
+import { adoptGuestReferrals, recordReferral } from "@/lib/referral-server";
+import { getSession } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
 
@@ -80,6 +81,13 @@ export async function POST(req: Request) {
   // ignoreDuplicates returns the row only when it was just created, so a
   // returning player is never re-attributed to whoever shared a link.
   if (created?.length) await recordReferral(db, req, wallet);
+
+  // This browser was playing as a guest: the pilots that guest brought in
+  // now count for the wallet account (lib/referral-server.ts).
+  const previous = await getSession().catch(() => null);
+  if (previous?.wallet.startsWith("guest_")) {
+    await adoptGuestReferrals(db, previous.wallet, wallet, !!created?.length);
+  }
 
   // Touch last_seen for returning players (no-op fields for brand-new rows).
   await db.from("players").update({ last_seen: now }).eq("wallet", wallet);

@@ -235,7 +235,9 @@ function ResultView({
         >
           <div className="hud-label !text-[color:var(--hud-cyan)]">Brag about it</div>
           <p className="mt-1 text-sm text-muted">
-            Show them how it&apos;s done. Pilots who join through your link count as yours.
+            Show them how it&apos;s done. Pilots who join through your link count as yours, and you earn 10% when they
+            buy an Astrochimp or a property
+            {me.player?.wallet.startsWith("guest_") ? " (connect a wallet to be paid)" : ""}.
           </p>
           <div className="mt-3">
             <ShareBrag refCode={me.growth.refCode} missionSlug={slug} text={brag} compact />
