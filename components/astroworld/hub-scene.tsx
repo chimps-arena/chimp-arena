@@ -13,6 +13,7 @@
  */
 
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html } from "./drei-html";
 import { hasInterior, keepCameraInRoom, placeInteriors, pushOutOfWalls } from "./interiors";
@@ -87,7 +88,10 @@ import { GearModel } from "./gear";
 import { autoDropToLow, nextChoice, quality, qualityStore, setQualityChoice } from "./quality";
 import { ShaderGate } from "./shader-gate";
 import { StaticMatrices } from "./static-matrices";
+import { gunFeel } from "./gun-feel";
 import { DrivenRover, ShowroomLot, ShowroomStar, SkyTraffic } from "./vehicles";
+import { inputMode, useTouchMode } from "./input-mode";
+import { emptyTouchInput, TouchControls, useFullscreen, usePhoneScreen, type TouchInput } from "./touch-controls";
 
 const SHOWROOM_ROVER = <ShowroomStar fallback={<RoverModel color="#a855f7" />} />;
 const SHOWROOM_LOT = <ShowroomLot />;
@@ -126,6 +130,8 @@ const BUBBLE_MS = 6000;
 const ROVER_TURN = 1.7;
 const ROVER_SPEED = HUB_SPEED.rover * 0.92;
 const LOOK_SENS = 0.0022;
+/** Radians per pixel of finger travel: a thumb sweep across half a phone screen is about a quarter turn. */
+const TOUCH_LOOK_SENS = 0.0048;
 /** Buildings within this range show their sign and load their art. */
 const NEAR_DISTANCE = 55;
 /** Most property signs shown at once (nearest first). */
@@ -152,15 +158,6 @@ function saveSkin(id: string) {
 
 /* ============================== shared input ============================== */
 
-/** Touch controls write here; the controller reads it each frame. */
-interface TouchInput {
-  move: { x: number; y: number };
-  look: { dx: number; dy: number };
-  fire: boolean;
-  aim: boolean;
-  jump: boolean;
-}
-
 /** HUD values the controller reports when they change. */
 /** Camera: over the shoulder, first person, or a free orbit in front of you (see your face). */
 export type CamView = "third" | "first" | "face";
@@ -174,6 +171,7 @@ interface LocalHud {
   armed: boolean;
   locked: boolean;
   zone: string;
+  crouch: boolean;
 }
 
 /* ============================== remote players ============================== */
@@ -366,12 +364,40 @@ function stepLocal(c: LocalCtx, rawDt: number) {
   const alive = me.alive;
   const rover = mode === "rover";
 
-  // Touch look.
-  st.yaw -= touch.look.dx * 0.005;
-  st.pitch = THREE.MathUtils.clamp(st.pitch - touch.look.dy * 0.005, -1.2, 1.2);
+  const aiming = (st.aiming || touch.aim) && !rover && alive;
+
+  // Touch look (slower while aiming, like the mouse).
+  const lookK = TOUCH_LOOK_SENS * (aiming ? 0.55 : 1);
+  if (st.view === "face" && !rover) {
+    // Face view: the drag swings the camera around you; you don't turn.
+    st.orbit -= touch.look.dx * lookK;
+    st.orbitPitch = THREE.MathUtils.clamp(st.orbitPitch + touch.look.dy * lookK, -0.5, 1.1);
+  } else {
+    st.yaw -= touch.look.dx * lookK;
+    st.pitch = THREE.MathUtils.clamp(st.pitch - touch.look.dy * lookK, -1.2, 1.2);
+  }
   touch.look.dx = 0;
   touch.look.dy = 0;
-  const aiming = (st.aiming || touch.aim) && !rover && alive;
+
+  // Touch taps: crouch, camera, reload (the keyboard does these in its key handler).
+  if (touch.crouch) {
+    touch.crouch = false;
+    if (!rover && alive) st.crouch = !st.crouch;
+  }
+  if (touch.view) {
+    touch.view = false;
+    st.view = NEXT_VIEW[st.view];
+    st.orbit = 0;
+    st.orbitPitch = 0.1;
+  }
+  if (touch.reload) {
+    touch.reload = false;
+    if (alive && !rover && st.ammo < MAG_SIZE && now > st.reloadUntil) {
+      st.reloadUntil = now + RELOAD_MS;
+      room.send("reload");
+      sfx.reload();
+    }
+  }
 
   let fwd = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0) - touch.move.y;
   let strafe = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0) + touch.move.x;
@@ -512,12 +538,16 @@ function stepLocal(c: LocalCtx, rawDt: number) {
       fx.emit({ kind: "flash", at: muzzle });
       sfx.shot();
       fx.emit({ kind: "tracer", from: muzzle, to: end, color: look.glow });
-      if (wall < free - 0.01) fx.emit({ kind: "impact", at: end });
-      // Recoil: kick up, a little sideways.
-      st.pitch = Math.min(1.2, st.pitch + (aiming ? 0.006 : 0.012));
-      st.yaw += (Math.random() - 0.5) * 0.006;
+      if (wall < free - 0.01) fx.emit({ kind: "impact", at: end, from: muzzle });
+      // Recoil: kick up and a little sideways, climbing through a burst (gun-feel.ts).
+      const kick = gunFeel.fire(aiming, st.crouch);
+      st.pitch = Math.min(1.2, st.pitch + kick.pitch);
+      st.yaw += kick.yaw;
     }
   }
+
+  // The muzzle settles back after a burst.
+  st.pitch -= gunFeel.settle(dt);
 
   // Animation inputs.
   const p = poseIn;
@@ -580,6 +610,7 @@ function stepLocal(c: LocalCtx, rawDt: number) {
     camera.position.lerp(desired, 1 - Math.exp(-18 * dt));
   }
   camera.lookAt(lookAt);
+  gunFeel.shake(camera, dt);
   // First person: hide your own body (the held rifle shows instead).
   if (c.body) c.body.visible = view !== "first" && !rover;
   if (c.viewRifle) placeViewRifle(c.viewRifle, camera, view === "first" && armed, aiming, poseIn.sinceShot);
@@ -601,8 +632,9 @@ function stepLocal(c: LocalCtx, rawDt: number) {
   const locked = document.pointerLockElement === el;
   const zone = zoneAt(st.x, st.z);
   const h = st.hud;
-  if (h.view !== view || h.ammo !== st.ammo || h.reloading !== reloading || h.aiming !== aiming || h.armed !== armed || h.locked !== locked || h.zone !== zone) {
-    st.hud = { view, ammo: st.ammo, reloading, aiming, armed, locked, zone };
+  const crouch = st.crouch && !rover;
+  if (h.view !== view || h.ammo !== st.ammo || h.reloading !== reloading || h.aiming !== aiming || h.armed !== armed || h.locked !== locked || h.zone !== zone || h.crouch !== crouch) {
+    st.hud = { view, ammo: st.ammo, reloading, aiming, armed, locked, zone, crouch };
     onHud(st.hud);
   }
   }
@@ -658,7 +690,7 @@ function LocalPlayer({
     orbit: 0,
     orbitPitch: 0.1,
     lastSent: { at: 0, x: me.x, z: me.z, ry: me.ry, y: 0, pitch: 0, crouch: false },
-    hud: { view: "third", ammo: -1, reloading: false, aiming: false, armed: false, locked: false, zone: "" },
+    hud: { view: "third", ammo: -1, reloading: false, aiming: false, armed: false, locked: false, zone: "", crouch: false },
   });
   const keys = useRef(new Set<string>());
 
@@ -680,6 +712,8 @@ function LocalPlayer({
   // Keyboard, mouse and pointer lock.
   useEffect(() => {
     const el = gl.domElement;
+    // Dev QA only: lets scripts/astroworld-snapshot.mjs fly to a district without walking to a starport.
+    if (QA_HOOKS) Object.assign(window, { __awRoom: room });
     const typing = () => {
       const a = document.activeElement;
       return a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement;
@@ -728,7 +762,8 @@ function LocalPlayer({
     const mdown = (e: MouseEvent) => {
       startAudio();
       if (document.pointerLockElement !== el) {
-        if (e.target === el) void el.requestPointerLock();
+        // A mouse grabs the view; a finger never does (phones have no pointer lock).
+        if (e.target === el && !inputMode.get()) void el.requestPointerLock?.();
         return;
       }
       if (e.button === 0) s.current.firing = true;
@@ -811,6 +846,9 @@ function LocalPlayer({
  * NEXT_PUBLIC_AW_QA=1 (frame rates are only real in production builds).
  * Never set on Vercel.
  */
+/** Sparks thrown when a shot lands on a player. */
+const HIT_SPARK = "#ff6a3d";
+
 const QA_HOOKS = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_AW_QA === "1";
 
 /* ============================== buildings ============================== */
@@ -1009,7 +1047,7 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
           if (shot.from === joined.sessionId) {
             if (shot.hit) {
               stores.hit.set(Date.now());
-              fx.emit({ kind: "impact", at: shot.end });
+              fx.emit({ kind: "impact", at: shot.end, color: HIT_SPARK, from: shot.o });
               sfx.hit();
             }
             return;
@@ -1025,12 +1063,13 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
             sfx.remoteShot(d, side);
             if (shot.hit === joined.sessionId) {
               sfx.hurt();
+              gunFeel.hurt();
               stores.hurt.set({ from: Math.atan2(dx, dz), at: Date.now() });
             }
           }
           fx.emit({ kind: "flash", at: shot.o });
           fx.emit({ kind: "tracer", from: shot.o, to: shot.end, color: characterById(shooter?.skin).glow });
-          if (shot.hit) fx.emit({ kind: "impact", at: shot.end });
+          if (shot.hit) fx.emit({ kind: "impact", at: shot.end, color: HIT_SPARK, from: shot.o });
         });
         joined.onMessage("respawn", (spot: HubRespawnMessage) => {
           respawn.current = spot;
@@ -1083,43 +1122,6 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
 
 /* ============================== UI pieces ============================== */
 
-function Joystick({ onMove }: { onMove: (x: number, y: number) => void }) {
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const base = useRef<HTMLDivElement>(null);
-  const R = 48;
-  const update = (e: React.PointerEvent) => {
-    const rect = base.current!.getBoundingClientRect();
-    let dx = e.clientX - (rect.left + rect.width / 2);
-    let dy = e.clientY - (rect.top + rect.height / 2);
-    const len = Math.hypot(dx, dy);
-    if (len > R) {
-      dx = (dx / len) * R;
-      dy = (dy / len) * R;
-    }
-    setKnob({ x: dx, y: dy });
-    onMove(dx / R, dy / R);
-  };
-  const reset = () => {
-    setKnob({ x: 0, y: 0 });
-    onMove(0, 0);
-  };
-  return (
-    <div
-      ref={base}
-      className="pointer-events-auto relative h-32 w-32 touch-none rounded-full border border-white/25 bg-black/40"
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        update(e);
-      }}
-      onPointerMove={(e) => e.buttons && update(e)}
-      onPointerUp={reset}
-      onPointerCancel={reset}
-    >
-      <div className="absolute left-1/2 top-1/2 h-12 w-12 rounded-full bg-violet-500/80" style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }} />
-    </div>
-  );
-}
-
 const MAP_SIZE = 150;
 const MAP_K = MAP_SIZE / 2 / (WORLD_RADIUS + 10);
 const mapX = (x: number) => MAP_SIZE / 2 + x * MAP_K;
@@ -1154,7 +1156,7 @@ function Minimap({ players, meId, places }: { players: { id: string; x: number; 
   const tx = mapX;
   const tz = mapZ;
   return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="h-24 w-24 rounded-full border border-violet-400/40 bg-black/85 sm:h-[150px] sm:w-[150px]">
+    <svg viewBox={`0 0 ${S} ${S}`} className="h-24 w-24 rounded-full border border-violet-400/40 bg-black/85 sm:h-[150px] sm:w-[150px] touchui:h-24! touchui:w-24!">
       <MinimapBase places={places} />
       {players.map((p) =>
         p.id === meId ? (
@@ -1277,8 +1279,12 @@ function FrameGuard() {
   return null;
 }
 
+/** One line of the phone menu (☰): big enough for a thumb. */
+const MENU_ROW = "flex w-full items-center gap-2 px-3 py-2.5 landscape:py-2 text-left text-sm font-semibold text-white active:bg-white/15";
+const VIEW_LABEL: Record<CamView, string> = { third: "Over the shoulder", first: "First person", face: "Face" };
+
 /** HUD button: Auto → High → Low graphics. */
-function QualityButton() {
+function QualityButton({ row = false }: { row?: boolean }) {
   const s = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer);
   const label = s.choice === "auto" ? `Auto (${s.settings.tier === "high" ? "High" : "Low"})` : s.choice === "high" ? "High" : "Low";
   const why =
@@ -1289,6 +1295,15 @@ function QualityButton() {
         : s.autoReason
           ? ` - low for this device (${s.autoReason})`
           : "";
+  if (row) {
+    return (
+      <button type="button" onClick={() => setQualityChoice(nextChoice(s.choice))} className={MENU_ROW}>
+        <span className="w-6 text-center text-base">⚙</span>
+        <span className="flex-1">Graphics</span>
+        <span className="text-xs text-white/60">{label}</span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -1442,7 +1457,7 @@ interface HudStores {
 }
 function createHudStores(): HudStores {
   return {
-    hud: createStore<LocalHud>({ view: "third", ammo: MAG_SIZE, reloading: false, aiming: false, armed: false, locked: false, zone: CORE_ZONE }),
+    hud: createStore<LocalHud>({ view: "third", ammo: MAG_SIZE, reloading: false, aiming: false, armed: false, locked: false, zone: CORE_ZONE, crouch: false }),
     kills: createStore<Kill[]>([]),
     travel: createStore({ to: "", at: 0 }),
     hurt: createStore({ from: 0, at: 0 }),
@@ -1470,6 +1485,10 @@ function LiveHud({
   stores,
   onToggleRover,
   onOpenPicker,
+  onChat,
+  onToggleScores,
+  onNextView,
+  fullscreen,
   news,
   props,
   places,
@@ -1487,11 +1506,18 @@ function LiveHud({
   stores: HudStores;
   onToggleRover: () => void;
   onOpenPicker: () => void;
+  onChat: () => void;
+  onToggleScores: () => void;
+  onNextView: () => void;
+  fullscreen: { can: boolean; on: boolean; toggle: () => void };
   news: NewsIndex | null;
   props: WorldProperty[];
   places: Map<string, Placement>;
 }) {
   const hud = useStore(stores.hud);
+  // Phones: everything that isn't needed every second lives behind one ☰ button.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const topBtn = touch ? "flex h-10 min-w-10 items-center justify-center text-base" : "";
   const kills = useStore(stores.kills);
   const hitAt = useStore(stores.hit);
   // World map (M).
@@ -1556,7 +1582,13 @@ function LiveHud({
     {room && mode === "walk" && snap.alive && hud.view === "face" && (
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center">
         <div className="rounded-full bg-black/60 px-3 py-1 text-xs text-white">
-          Face view · move the mouse to look around you · <b>V</b> to switch view
+          {touch ? (
+            <>Face view · drag to look · ☰ Camera to switch</>
+          ) : (
+            <>
+              Face view · move the mouse to look around you · <b>V</b> to switch view
+            </>
+          )}
         </div>
       </div>
     )}
@@ -1589,64 +1621,152 @@ function LiveHud({
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 text-white/80">
           <span className={`inline-block h-2 w-2 rounded-full ${status === "online" ? "bg-emerald-400" : status === "connecting" ? "bg-amber-400" : "bg-red-500"}`} />
-          {status === "online" ? `${online} chimp${online === 1 ? "" : "s"} online · ${propertyCount} properties` : status === "connecting" ? "Connecting…" : "Offline"}
+          {status === "online" ? `${online} chimp${online === 1 ? "" : "s"} online${touch ? "" : ` · ${propertyCount} properties`}` : status === "connecting" ? "Connecting…" : "Offline"}
         </div>
-        <div className="mt-0.5 hidden text-[10px] text-white/50 sm:block">Test build · nothing here costs or pays anything</div>
+        <div className="mt-0.5 hidden text-[10px] text-white/50 sm:block touchui:hidden!">Test build · nothing here costs or pays anything</div>
       </div>
       {room && <Minimap players={snap.players} meId={room.sessionId} places={placeList} />}
     </div>
 
     {/* character + rover buttons, kill feed */}
-    <div className="absolute right-2 top-2 z-20 flex flex-col items-end gap-2 sm:right-3 sm:top-3">
+    <div className={`absolute right-2 top-2 flex flex-col items-end gap-2 sm:right-3 sm:top-3 ${menuOpen ? "z-[35]" : "z-20"}`}>
       <div className="flex gap-1.5 sm:gap-2">
-        <button
-          type="button"
-          onClick={onOpenPicker}
-          className="flex items-center gap-2 rounded-lg border border-violet-400/60 bg-black/70 p-1 text-xs font-bold text-white hover:bg-black/90 sm:pr-3"
-          aria-label={`Character: ${look.name}. Change`}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={look.image} alt="" className="h-7 w-7 rounded object-cover" />
-          <span className="hidden leading-tight sm:block">
-            {look.name}
-            <span className="block text-[9px] uppercase tracking-wider" style={{ color: TIER_COLOR[look.tier] }}>
-              {TIER_LABEL[look.tier]} · change
+        {!touch && (
+          <button
+            type="button"
+            onClick={onOpenPicker}
+            className="flex items-center gap-2 rounded-lg border border-violet-400/60 bg-black/70 p-1 text-xs font-bold text-white hover:bg-black/90 sm:pr-3"
+            aria-label={`Character: ${look.name}. Change`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={look.image} alt="" className="h-7 w-7 rounded object-cover" />
+            <span className="hidden leading-tight sm:block">
+              {look.name}
+              <span className="block text-[9px] uppercase tracking-wider" style={{ color: TIER_COLOR[look.tier] }}>
+                {TIER_LABEL[look.tier]} · change
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+        )}
         <button
           type="button"
           onClick={onToggleRover}
           disabled={!room}
-          className="rounded-lg border border-amber-400/60 bg-black/70 px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:bg-black/90 disabled:opacity-40 sm:px-3"
+          className={`rounded-lg border border-amber-400/60 bg-black/70 px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:bg-black/90 disabled:opacity-40 sm:px-3 ${topBtn}`}
           aria-label={mode === "walk" ? "Rover" : "Walk"}
         >
           {mode === "walk" ? "🚙" : "🚶"}
-          <span className="hidden sm:inline">{mode === "walk" ? " Rover (F)" : " Walk (F)"}</span>
+          {!touch && <span className="hidden sm:inline">{mode === "walk" ? " Rover (F)" : " Walk (F)"}</span>}
         </button>
         <button
           type="button"
           onClick={() => setMapOpen(true)}
           disabled={!room}
-          className="rounded-lg border border-cyan-400/60 bg-black/70 px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-black/90 disabled:opacity-40 sm:px-3"
+          className={`rounded-lg border border-cyan-400/60 bg-black/70 px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-black/90 disabled:opacity-40 sm:px-3 ${topBtn}`}
           aria-label="Map"
         >
-          🗺<span className="hidden sm:inline"> Map (M)</span>
+          🗺{!touch && <span className="hidden sm:inline"> Map (M)</span>}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            startAudio();
-            setMuted(!muted);
-          }}
-          className="rounded-lg border border-white/30 bg-black/70 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/90"
-          aria-label={muted ? "Sound off" : "Sound on"}
-          title={muted ? "Sound off (N)" : "Sound on (N)"}
-        >
-          {muted ? "🔇" : "🔊"}
-        </button>
-        <QualityButton />
+        {touch ? (
+          <>
+            <button type="button" onClick={onChat} disabled={!room} className={`rounded-lg border border-white/30 bg-black/70 px-2.5 py-1.5 font-bold text-white disabled:opacity-40 ${topBtn}`} aria-label="Chat">
+              💬
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              className={`rounded-lg border bg-black/70 px-2.5 py-1.5 font-bold text-white ${menuOpen ? "border-amber-300" : "border-white/30"} ${topBtn}`}
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+            >
+              ☰
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                startAudio();
+                setMuted(!muted);
+              }}
+              className="rounded-lg border border-white/30 bg-black/70 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/90"
+              aria-label={muted ? "Sound off" : "Sound on"}
+              title={muted ? "Sound off (N)" : "Sound on (N)"}
+            >
+              {muted ? "🔇" : "🔊"}
+            </button>
+            <QualityButton />
+          </>
+        )}
       </div>
+      {touch && menuOpen && (
+        <>
+          {/* tap anywhere else to close */}
+          <div className="fixed inset-0 -z-10" onPointerDown={() => setMenuOpen(false)} />
+          <div className="max-h-[calc(100dvh-4rem)] w-60 overflow-y-auto overscroll-contain rounded-xl border border-white/20 bg-[#110d22]/95 shadow-2xl backdrop-blur">
+            <button
+              type="button"
+              className={MENU_ROW}
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenPicker();
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={look.image} alt="" className="h-6 w-6 rounded object-cover" />
+              <span className="flex-1 truncate">{look.name}</span>
+              <span className="text-xs text-white/60">change</span>
+            </button>
+            <button type="button" className={MENU_ROW} onClick={onNextView}>
+              <span className="w-6 text-center text-base">🎥</span>
+              <span className="flex-1">Camera</span>
+              <span className="text-xs text-white/60">{VIEW_LABEL[hud.view]}</span>
+            </button>
+            <button
+              type="button"
+              className={MENU_ROW}
+              onClick={() => {
+                setMenuOpen(false);
+                onToggleScores();
+              }}
+            >
+              <span className="w-6 text-center text-base">🏆</span>
+              <span className="flex-1">Scoreboard</span>
+            </button>
+            <button
+              type="button"
+              className={MENU_ROW}
+              onClick={() => {
+                startAudio();
+                setMuted(!muted);
+              }}
+            >
+              <span className="w-6 text-center text-base">{muted ? "🔇" : "🔊"}</span>
+              <span className="flex-1">Sound</span>
+              <span className="text-xs text-white/60">{muted ? "off" : "on"}</span>
+            </button>
+            <QualityButton row />
+            {fullscreen.can && (
+              <button
+                type="button"
+                className={MENU_ROW}
+                onClick={() => {
+                  setMenuOpen(false);
+                  fullscreen.toggle();
+                }}
+              >
+                <span className="w-6 text-center text-base">⛶</span>
+                <span className="flex-1">{fullscreen.on ? "Leave full screen" : "Full screen"}</span>
+              </button>
+            )}
+            <Link href="/" className={`${MENU_ROW} border-t border-white/10 text-white/70`}>
+              <span className="w-6 text-center text-base">←</span>
+              <span className="flex-1">Leave Astroworld</span>
+            </Link>
+          </div>
+        </>
+      )}
       <div className="pointer-events-none flex flex-col items-end gap-1">
         {recentKills.map((k) => (
           <div key={`${k.at}-${k.victim}`} className="rounded bg-black/65 px-2 py-0.5 text-xs text-white">
@@ -1673,13 +1793,13 @@ function LiveHud({
       </div>
     )}
     {room && hud.armed && (
-      <div className="pointer-events-none absolute bottom-4 right-4 text-right text-white">
+      <div className={`pointer-events-none absolute text-white ${touch ? "bottom-12 left-1/2 flex -translate-x-1/2 items-baseline gap-2 [&>div:first-child]:text-xl" : "bottom-4 right-4 text-right"}`}>
         <div className="text-3xl font-black tabular-nums">
           {hud.reloading ? "··" : hud.ammo}
           <span className="text-base text-white/50"> / {MAG_SIZE}</span>
         </div>
         <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: look.glow }}>
-          {hud.reloading ? "Reloading…" : hud.ammo === 0 ? "Press R to reload" : "Astral rifle"}
+          {hud.reloading ? "Reloading…" : hud.ammo === 0 ? (touch ? "Tap Load" : "Press R to reload") : "Astral rifle"}
         </div>
       </div>
     )}
@@ -1757,7 +1877,11 @@ function LiveHud({
 
     {/* scoreboard */}
     {scores && (
-      <div className="pointer-events-none absolute left-1/2 top-16 w-80 -translate-x-1/2 rounded-xl border border-violet-400/40 bg-black/80 p-3 text-sm text-white">
+      <div
+        onClick={touch ? onToggleScores : undefined}
+        className={`absolute left-1/2 top-16 z-30 max-h-[calc(100%-5rem)] w-80 max-w-[calc(100%-1rem)] -translate-x-1/2 overflow-y-auto rounded-xl border border-violet-400/40 bg-black/85 p-3 text-sm text-white ${touch ? "" : "pointer-events-none"}`}
+      >
+        {touch && <div className="mb-2 text-center text-[10px] uppercase tracking-widest text-white/40">Tap to close</div>}
         <div className="mb-2 flex justify-between text-[10px] font-bold uppercase tracking-widest text-white/50">
           <span>Chimp</span>
           <span>K / D</span>
@@ -1794,6 +1918,12 @@ function LiveHud({
   );
 }
 
+/** Touch controls, fed the few HUD facts they show (armed, aiming, crouched) without re-rendering the page. */
+function TouchLayer({ input, hudStore, rover, onToggleRover }: { input: React.RefObject<TouchInput>; hudStore: Store<LocalHud>; rover: boolean; onToggleRover: () => void }) {
+  const hud = useStore(hudStore);
+  return <TouchControls inputRef={input} hud={hud} rover={rover} onToggleRover={onToggleRover} />;
+}
+
 /* ============================== the page ============================== */
 
 interface Snap {
@@ -1806,7 +1936,23 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   const [skin, setSkin] = useState(loadSkin);
   const { status, room, ids, error, chat, stores, respawnSeq, getRespawn, retry, setJoinSkin } = useHubRoom(playerName, skin);
   const [draft, setDraft] = useState("");
-  const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const touch = useTouchMode();
+  const rootRef = useRef<HTMLDivElement>(null);
+  usePhoneScreen(touch, rootRef);
+  const fullscreen = useFullscreen(rootRef);
+  // Phones held upright: a one-time nudge that sideways shows more of the world.
+  const [turnHint, setTurnHint] = useState(() => window.matchMedia("(orientation: portrait)").matches);
+  useEffect(() => {
+    if (!turnHint) return;
+    const t = setTimeout(() => setTurnHint(false), 7000);
+    const mq = window.matchMedia("(orientation: portrait)");
+    const turned = () => !mq.matches && setTurnHint(false);
+    mq.addEventListener("change", turned);
+    return () => {
+      clearTimeout(t);
+      mq.removeEventListener("change", turned);
+    };
+  }, [turnHint]);
   const [picking, setPicking] = useState(false);
   const [owned, setOwned] = useState<Set<string>>(new Set());
   const [props, setProps] = useState<WorldProperty[]>([]);
@@ -1814,8 +1960,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   // Phones: the chat box opens from a button (the joystick needs that corner).
   const [chatOpen, setChatOpen] = useState(false);
   const chatInput = useRef<HTMLInputElement>(null);
-  const touchInput = useRef<TouchInput>({ move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, aim: false, jump: false });
-  const lastLook = useRef<{ x: number; y: number } | null>(null);
+  const touchInput = useRef<TouchInput>(emptyTouchInput());
 
   const look = characterById(skin);
 
@@ -1983,29 +2128,25 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   };
 
   const getTouch = useCallback(() => touchInput.current, []);
-  const setMove = useCallback((x: number, y: number) => {
-    touchInput.current.move = { x, y };
+  const openChat = useCallback(() => {
+    setChatOpen(true);
+    setTimeout(() => chatInput.current?.focus(), 0);
   }, []);
-  const setTouchFlag = useCallback((flag: "fire" | "aim" | "jump", on: boolean) => {
-    touchInput.current[flag] = on;
-  }, []);
-  const lookStart = useCallback((e: React.PointerEvent) => {
-    startAudio();
-    lastLook.current = { x: e.clientX, y: e.clientY };
-  }, []);
-  const lookMove = useCallback((e: React.PointerEvent) => {
-    const last = lastLook.current;
-    if (!last) return;
-    touchInput.current.look.dx += e.clientX - last.x;
-    touchInput.current.look.dy += e.clientY - last.y;
-    lastLook.current = { x: e.clientX, y: e.clientY };
-  }, []);
-  const lookEnd = useCallback(() => {
-    lastLook.current = null;
+  const toggleScores = useCallback(() => setScores((v) => !v), []);
+  const nextView = useCallback(() => {
+    touchInput.current.view = true;
   }, []);
 
   return (
-    <div className="relative h-[calc(100dvh-140px)] min-h-[480px] w-full select-none overflow-hidden rounded-xl border border-violet-500/30 bg-[#07051a]">
+    <div
+      ref={rootRef}
+      data-touch={touch}
+      // Phones and tablets: the game takes the whole screen (over the site header);
+      // ☰ → Leave Astroworld goes back. Desktop: a panel inside the page.
+      className={`aw-root select-none overflow-hidden bg-[#07051a] ${
+        touch ? "fixed inset-0 z-[1000] touch-none" : "relative h-[calc(100dvh-140px)] min-h-[480px] w-full rounded-xl border border-violet-500/30"
+      }`}
+    >
       <World3D
         room={room}
         ids={ids}
@@ -2038,15 +2179,23 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         stores={stores}
         onToggleRover={toggleMode}
         onOpenPicker={openPicker}
+        onChat={openChat}
+        onToggleScores={toggleScores}
+        onNextView={nextView}
+        fullscreen={fullscreen}
         news={news}
         props={props}
         places={places}
       />
 
-      {/* chat */}
-      <div className={`absolute z-20 flex flex-col gap-1.5 ${touch ? "inset-x-14 top-24" : "bottom-3 left-3 w-[min(340px,calc(100%-180px))]"}`}>
-        <div className="pointer-events-none flex max-h-36 flex-col justify-end overflow-hidden text-xs">
-          {chat.slice(-7).map((line) => (
+      {/* chat: on phones the log sits beside the minimap and the box opens at the top (the keyboard covers the bottom) */}
+      <div
+        className={`pointer-events-none absolute z-20 flex flex-col gap-1.5 ${
+          touch ? "left-2 right-2 top-[10.5rem] landscape:left-[7.5rem] landscape:right-auto landscape:top-[4.25rem] landscape:w-[38vw]" : "bottom-3 left-3 w-[min(340px,calc(100%-180px))]"
+        }`}
+      >
+        <div className={`pointer-events-none flex flex-col justify-end overflow-hidden text-xs ${touch ? "max-h-16" : "max-h-36"}`}>
+          {chat.slice(touch ? -3 : -7).map((line) => (
             <div key={line.id} className="mb-0.5 w-fit max-w-full rounded bg-black/55 px-2 py-0.5 text-white">
               <span className="font-semibold" style={{ color: line.color }}>
                 {line.name}:
@@ -2055,61 +2204,53 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
             </div>
           ))}
         </div>
-        <form onSubmit={sendChat} className={touch && !chatOpen ? "hidden" : undefined}>
+        {!touch && (
+          <form onSubmit={sendChat} className="pointer-events-auto">
+            <input
+              ref={chatInput}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") e.currentTarget.blur();
+              }}
+              maxLength={CHAT_MAX_LENGTH}
+              disabled={!room}
+              placeholder={!room ? "Chat offline" : "Chat (Enter or T)"}
+              className="w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-violet-400 focus:outline-none"
+            />
+          </form>
+        )}
+      </div>
+      {touch && chatOpen && (
+        <form onSubmit={sendChat} className="absolute inset-x-2 top-2 z-40 flex gap-2">
           <input
             ref={chatInput}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") e.currentTarget.blur();
-            }}
             onBlur={() => setChatOpen(false)}
             maxLength={CHAT_MAX_LENGTH}
             disabled={!room}
-            placeholder={!room ? "Chat offline" : touch ? "Say something…" : "Chat (Enter or T)"}
-            className={`w-full rounded-lg border border-white/15 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-violet-400 focus:outline-none ${touch ? "bg-black/95" : "bg-black/60"}`}
+            enterKeyHint="send"
+            autoComplete="off"
+            placeholder="Say something…"
+            // 16px text: anything smaller makes iPhones zoom the page in when the box is tapped.
+            className="min-w-0 flex-1 rounded-lg border border-violet-400 bg-black/95 px-3 py-2.5 text-base text-white placeholder:text-white/40 focus:outline-none"
           />
+          {/* pointerdown, not click: the tap must land before the box loses focus and closes */}
+          <button type="submit" onPointerDown={(e) => e.preventDefault()} className="rounded-lg bg-violet-600 px-4 text-sm font-bold text-white">
+            Send
+          </button>
         </form>
-      </div>
+      )}
 
       {/* touch controls */}
-      {touch && room && (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              setChatOpen(true);
-              setTimeout(() => chatInput.current?.focus(), 0);
-            }}
-            className="absolute left-2 top-[11.5rem] z-20 rounded-full border border-white/20 bg-black/70 px-3 py-1.5 text-sm text-white"
-            aria-label="Chat"
-          >
-            💬
-          </button>
-          <div className="absolute inset-y-0 right-0 w-1/2 touch-none" onPointerDown={lookStart} onPointerMove={lookMove} onPointerUp={lookEnd} onPointerCancel={lookEnd} />
-          <div className="absolute bottom-20 left-4">
-            <Joystick onMove={setMove} />
-          </div>
-          <div className="absolute bottom-20 right-4 flex flex-col items-end gap-2">
-            <button
-              type="button"
-              className="h-16 w-16 rounded-full bg-red-600/80 text-xs font-bold text-white"
-              onPointerDown={() => setTouchFlag("fire", true)}
-              onPointerUp={() => setTouchFlag("fire", false)}
-              onPointerCancel={() => setTouchFlag("fire", false)}
-            >
-              FIRE
-            </button>
-            <div className="flex gap-2">
-              <button type="button" className="h-12 w-12 rounded-full bg-white/20 text-[10px] font-bold text-white" onPointerDown={() => setTouchFlag("aim", true)} onPointerUp={() => setTouchFlag("aim", false)}>
-                AIM
-              </button>
-              <button type="button" className="h-12 w-12 rounded-full bg-white/20 text-[10px] font-bold text-white" onPointerDown={() => setTouchFlag("jump", true)}>
-                JUMP
-              </button>
-            </div>
-          </div>
-        </>
+      {touch && room && !picking && (
+        <TouchLayer input={touchInput} hudStore={stores.hud} rover={myMode === "rover"} onToggleRover={toggleMode} />
+      )}
+      {touch && turnHint && room && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[45%] z-20 hidden justify-center portrait:flex">
+          <div className="rounded-full bg-black/70 px-3 py-1.5 text-xs text-white">↻ Turn your phone sideways for a wider view</div>
+        </div>
       )}
 
       {picking && <CharacterPicker current={skin} owned={owned} onPick={pickSkin} onClose={() => setPicking(false)} />}

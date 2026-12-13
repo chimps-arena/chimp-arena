@@ -19,6 +19,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { groundHeight, LANDMARKS } from "@chimp-arena/shared";
 import { Html } from "./drei-html";
+import { useTouchMode } from "./input-mode";
 import { sfx } from "./audio";
 import { registerInteractable, type NpcSpec } from "./npcs";
 import { completeStep, RACE_GOLD_MS, recordRace, storyStore } from "./story-state";
@@ -127,7 +128,7 @@ function tickRace() {
   }
   if (race.phase !== "racing") return;
   if (now - race.at > GIVE_UP_MS) {
-    setRace({ ...race, phase: "idle", note: "Lap abandoned. Press E at the start line to try again.", noteAt: now });
+    setRace({ ...race, phase: "idle", note: "Lap abandoned. Go back to the start line to try again.", noteAt: now });
     return;
   }
   const target = race.next < CHECKPOINTS.length ? CHECKPOINTS[race.next] : START;
@@ -221,6 +222,7 @@ const START_SPEC: NpcSpec = {
 };
 
 export function GrandPrix() {
+  const touch = useTouchMode();
   useEffect(() => registerInteractable(START_SPEC, START.x, START.z), []);
   useFrame(() => tickRace());
   const r = useSyncExternalStore(raceStore.subscribe, raceStore.get, raceStore.get);
@@ -231,7 +233,7 @@ export function GrandPrix() {
       <Html position={[START.x, ARCH_H + 4, START.z]} center distanceFactor={30} zIndexRange={[4, 0]} style={{ pointerEvents: "none" }}>
         <div className="whitespace-nowrap rounded-lg border-2 border-amber-400 bg-[#1a0f2e]/90 px-3 py-1.5 text-center">
           <div className="text-lg font-black tracking-widest text-amber-300">GRAND PRIX</div>
-          <div className="text-[10px] text-white/75">In your rover, press E at the line</div>
+          <div className="text-[10px] text-white/75">{touch ? "In your rover, tap Start at the line" : "In your rover, press E at the line"}</div>
         </div>
       </Html>
       {/* Checkpoint gates show while you race: the next one bright, passed ones green. */}

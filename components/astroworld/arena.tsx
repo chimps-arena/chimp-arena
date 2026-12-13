@@ -17,6 +17,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ARENA, ARENA_SEGMENTS, ARENA_WALL_HEIGHT, arenaGate } from "@chimp-arena/shared";
 import { Html } from "./drei-html";
+import { useTouchMode } from "./input-mode";
 import { sfx } from "./audio";
 import { registerInteractable, type NpcSpec } from "./npcs";
 import { chapter2Done, recordTrial, storyStore, TRIAL_CHAMPION, TRIAL_PASS } from "./story-state";
@@ -177,6 +178,7 @@ const GATE_SPEC: NpcSpec = {
 };
 
 export function Arena() {
+  const touch = useTouchMode();
   useEffect(() => registerInteractable(GATE_SPEC, TRIAL_GATE.x, TRIAL_GATE.z), []);
   const meshes = useRef<(THREE.Object3D | null)[]>([]);
   useFrame(({ clock }) => tickTrial(clock.elapsedTime, meshes.current));
@@ -253,7 +255,7 @@ export function Arena() {
         <Html position={[0, 3.6, 0]} center distanceFactor={14} zIndexRange={[4, 0]} style={{ pointerEvents: "none" }}>
           <div className="whitespace-nowrap rounded border border-amber-400/70 bg-black/75 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wider text-amber-300">
             Trial gate
-            <div className="text-[9px] font-normal normal-case text-white/70">Press E to start a 60-second trial</div>
+            <div className="text-[9px] font-normal normal-case text-white/70">{touch ? "Walk up and tap Start for a 60-second trial" : "Press E to start a 60-second trial"}</div>
           </div>
         </Html>
         <Html position={[0, ARENA_WALL_HEIGHT + 9, -ARENA.radius]} center distanceFactor={40} style={{ pointerEvents: "none" }}>

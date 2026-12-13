@@ -9,6 +9,7 @@
 
 import { Suspense, useEffect } from "react";
 import { Html } from "./drei-html";
+import { useTouchMode } from "./input-mode";
 import * as THREE from "three";
 import { STARPORTS, type Cover, type Starport } from "@chimp-arena/shared";
 import { endTalk, npcSpec, registerInteractable, type NpcSpec } from "./npcs";
@@ -38,6 +39,7 @@ const portSpec = (port: Starport): NpcSpec => ({
 });
 
 function StarportPad({ port }: { port: Starport }) {
+  const touch = useTouchMode();
   useEffect(() => registerInteractable(portSpec(port), port.x, port.z), [port]);
   const ship = shipAt(port);
   return (
@@ -60,7 +62,7 @@ function StarportPad({ port }: { port: Starport }) {
       <Html position={[0, 9.5, 0]} center distanceFactor={18} style={{ pointerEvents: "none" }}>
         <div className="whitespace-nowrap rounded border border-cyan-400/70 bg-black/75 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wider text-cyan-300">
           Starport · {port.name}
-          <div className="text-[9px] font-normal normal-case text-white/70">Press E by the ship to fly anywhere</div>
+          <div className="text-[9px] font-normal normal-case text-white/70">{touch ? "Walk up to the ship and tap Board" : "Press E by the ship to fly anywhere"}</div>
         </div>
       </Html>
     </group>
@@ -93,19 +95,19 @@ export function TravelPanel({ portKey, onTravel }: { portKey: string; onTravel: 
   }, []);
   const destinations = STARPORTS.filter((p) => p.id !== here);
   return (
-    <div className="absolute inset-x-0 bottom-20 z-30 flex justify-center px-3">
-      <div className="w-full max-w-md rounded-xl border border-cyan-400/50 bg-black/85 p-4 text-white shadow-2xl backdrop-blur">
+    <div className="pointer-events-none absolute inset-x-0 bottom-20 top-3 z-30 flex items-end justify-center px-3 touchui:bottom-3">
+      <div className="pointer-events-auto max-h-full w-full max-w-md overflow-y-auto rounded-xl border border-cyan-400/50 bg-black/85 p-4 text-white shadow-2xl backdrop-blur touchui:p-3">
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="text-lg font-bold">Board {spec?.title ?? "the ship"}</div>
             <div className="text-[11px] uppercase tracking-wider text-cyan-300">{spec?.role ?? "Starport"}</div>
           </div>
           <button type="button" onClick={endTalk} className="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20">
-            Close <span className="text-white/50">(Esc)</span>
+            Close <span className="text-white/50 touchui:hidden">(Esc)</span>
           </button>
         </div>
         <div className="mt-3 text-sm text-white/70">Where to?</div>
-        <div className="mt-2 grid gap-2">
+        <div className="mt-2 grid gap-2 touchui:landscape:grid-cols-2">
           {destinations.map((d) => (
             <button
               key={d.id}

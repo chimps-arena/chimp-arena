@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Astroworld on a touch screen (the game root sets data-touch): `touchui:` styles
+   apply only then, e.g. `touchui:hidden` for keyboard hints. */
+@custom-variant touchui (&:where([data-touch="true"] *));
+
 :root {
   /* deep space base */
   --background: #05060f;

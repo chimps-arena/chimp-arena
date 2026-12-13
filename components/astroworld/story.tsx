@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { inputMode } from "./input-mode";
 import { npcTalkStore } from "./npcs";
 import { CHAPTER_1, CHAPTER_2, CHAPTER_3, CHAPTER_4, chapter1Done, chapter2Done, chapter3Done, completeStep, FACTIONS, finishIntro, isDone, RACE_GOLD_MS, storyStore, type Faction, type StoryState } from "./story-state";
 import { lapTime } from "./grand-prix";
@@ -69,7 +70,7 @@ export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }
   const s = useSyncExternalStore(storyStore.subscribe, storyStore.get, storyStore.get);
   const [slide, setSlide] = useState(0);
   // Collapsed by default on phones (it covers too much of the view).
-  const [open, setOpen] = useState(() => typeof window === "undefined" || window.innerWidth >= 640);
+  const [open, setOpen] = useState(() => typeof window === "undefined" || (window.innerWidth >= 640 && window.innerHeight >= 520 && !inputMode.get()));
 
   // Chapter 1 steps tick off from what the player uses, and from arriving by ship.
   useEffect(
@@ -123,7 +124,7 @@ export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }
   const finished = doneCount === steps.length;
   const nextStep = steps.find((st) => !isDone(s, st.id));
   return (
-    <div className="pointer-events-auto absolute right-2 top-14 z-20 w-[48vw] rounded-lg sm:right-3 sm:top-28 sm:w-72 border border-fuchsia-400/40 bg-black/70 text-white backdrop-blur-sm">
+    <div className="pointer-events-auto absolute right-2 top-14 z-20 w-[48vw] rounded-lg sm:right-3 sm:top-28 sm:w-72 touchui:top-14! touchui:right-2! touchui:max-h-[calc(100%-4rem)] touchui:overflow-y-auto touchui:overflow-x-hidden touchui:landscape:w-60! border border-fuchsia-400/40 bg-black/70 text-white backdrop-blur-sm">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left">
         <span className="min-w-0">
           <span className="block text-[10px] uppercase tracking-wider text-fuchsia-300">{title}</span>

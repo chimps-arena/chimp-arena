@@ -576,7 +576,7 @@ export function NpcHud({ context, touch, news }: { context: NpcContext; touch: b
   return (
     <div className="absolute inset-x-0 top-[36%] z-30 flex justify-center">
       {touch ? (
-        <button type="button" onClick={() => toggleTalk()} className="rounded-full border border-amber-400/70 bg-black/75 px-4 py-2 text-sm font-bold text-amber-300">
+        <button type="button" onClick={() => toggleTalk()} className="rounded-full border-2 border-amber-400 bg-black/80 px-5 py-3 text-base font-bold text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.45)] active:scale-95">
           {verb} {name}
         </button>
       ) : (
@@ -624,8 +624,8 @@ function Conversation({ npcKey, context }: { npcKey: string; context: NpcContext
   // The answer stays on screen even if asking it removed the question (a choice).
   const asked = askedQ ? (script.topics.find((t) => t.q === askedQ) ?? null) : null;
   return (
-    <div className="absolute inset-x-0 bottom-20 z-30 flex justify-center px-3">
-      <div className="w-full max-w-xl rounded-xl border border-amber-400/50 bg-black/85 p-4 text-white shadow-2xl backdrop-blur">
+    <div className="pointer-events-none absolute inset-x-0 bottom-20 top-3 z-30 flex items-end justify-center px-3 touchui:bottom-3">
+      <div className="pointer-events-auto max-h-full w-full max-w-xl overflow-y-auto rounded-xl border border-amber-400/50 bg-black/85 p-4 text-white shadow-2xl backdrop-blur touchui:p-3">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={look.image} alt="" className="h-14 w-14 rounded-lg border border-white/20 object-cover" />
@@ -634,7 +634,7 @@ function Conversation({ npcKey, context }: { npcKey: string; context: NpcContext
             <div className="text-[11px] uppercase tracking-wider text-amber-300">{spec?.role ?? "NPC"}</div>
           </div>
           <button type="button" onClick={endTalk} className="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20" aria-label="Close">
-            Close <span className="text-white/50">(Esc)</span>
+            Close <span className="text-white/50 touchui:hidden">(Esc)</span>
           </button>
         </div>
         <div className="mt-3 min-h-[3rem] rounded-lg bg-white/5 p-3 text-sm leading-relaxed">
@@ -653,9 +653,9 @@ function Conversation({ npcKey, context }: { npcKey: string; context: NpcContext
               key={t.q}
               type="button"
               onClick={() => ask(t)}
-              className={`rounded-lg border px-3 py-1.5 text-left text-sm ${askedQ === t.q ? "border-amber-400 bg-amber-400/15" : "border-white/15 hover:bg-white/10"}`}
+              className={`rounded-lg border px-3 py-1.5 text-left text-sm touchui:py-2.5 ${askedQ === t.q ? "border-amber-400 bg-amber-400/15" : "border-white/15 hover:bg-white/10"}`}
             >
-              <span className="mr-1.5 text-white/40">{i + 1}.</span>
+              <span className="mr-1.5 text-white/40 touchui:hidden">{i + 1}.</span>
               {t.q}
             </button>
           ))}

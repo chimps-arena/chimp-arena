@@ -30,8 +30,8 @@ export function Passport({ open }: { open: boolean }) {
   const next = VENUES.find((v) => !p.stamps.includes(v.id));
   return (
     <div className="border-t border-white/10 px-3 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-wider text-amber-300">Core Passport</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="whitespace-nowrap text-[10px] uppercase tracking-wider text-amber-300">Core Passport</span>
         <span className="flex items-center gap-1" aria-label={`${done} of ${VENUES.length} stamps`}>
           {VENUES.map((v) => (
             <span

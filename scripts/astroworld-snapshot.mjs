@@ -9,7 +9,10 @@
 //            "shot:name", "eval:<js>", "evalenv:VAR", "fps:3000",
 //            "click:x:y" (a real mouse click at viewport pixels, e.g. a dialog button)
 //            default "wait:9000,shot:spawn"
-//   ASTRO_SNAP_PHONE=1 emulates a phone (390x844, touch).
+//            "tap:x:y[:ms]" (a finger held at x,y for ms), "drag:x1:y1:x2:y2[:ms]" (a finger slide)
+//            "fingers:x1:y1[:x2:y2]" (one or two fingers down/moved, kept down until a bare "fingers")
+//            "until:VAR[:maxMs]" (wait until the JS in env var VAR is truthy)
+//   ASTRO_SNAP_PHONE=1 emulates a phone (390x844, touch); ASTRO_SNAP_PHONE=844x390 sets the size (landscape).
 //   ASTRO_SNAP_BLOCK="*astrocorp-hq.glb,*vault.glb" fails those downloads, like a
 //   patchy connection, to check the game survives a missing model.
 //
@@ -86,7 +89,8 @@ await send("Runtime.enable");
 await send("Page.enable");
 // ASTRO_SNAP_PHONE=1: a phone screen (390x844, touch, mobile user agent).
 if (process.env.ASTRO_SNAP_PHONE) {
-  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  const [pw, ph] = /^\d+x\d+$/.test(process.env.ASTRO_SNAP_PHONE) ? process.env.ASTRO_SNAP_PHONE.split("x").map(Number) : [390, 844];
+  await send("Emulation.setDeviceMetricsOverride", { width: pw, height: ph, deviceScaleFactor: 2, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await send("Emulation.setUserAgentOverride", {
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
@@ -98,6 +102,7 @@ if (process.env.ASTRO_SNAP_BLOCK) {
 }
 await send("Page.navigate", { url: URL_ });
 
+let fingersDown = 0;
 const KEYS = { w: "KeyW", a: "KeyA", s: "KeyS", d: "KeyD", f: "KeyF", " ": "Space", shift: "ShiftLeft" };
 for (const step of PLAN) {
   const [kind, ...rest] = step.split(":");
@@ -113,6 +118,39 @@ for (const step of PLAN) {
     const [x, y] = rest.map(Number);
     for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
       await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: type === "mouseMoved" ? 0 : 1 });
+  } else if (kind === "fingers") {
+    // "fingers:x1:y1[:x2:y2]" puts one or two fingers down (or moves them); "fingers" alone lifts them all.
+    // Fingers keep their identity between steps, so a held stick plus a second finger dragging can be tested.
+    const pts = [];
+    for (let i = 0; i + 1 < rest.length; i += 2) pts.push({ x: Number(rest[i]), y: Number(rest[i + 1]), id: i / 2 });
+    const type = pts.length === 0 ? "touchEnd" : fingersDown >= pts.length ? "touchMove" : "touchStart";
+    // A new finger joining: Chrome wants the full list on touchStart.
+    await send("Input.dispatchTouchEvent", { type, touchPoints: pts });
+    fingersDown = pts.length;
+  } else if (kind === "until") {
+    // until:VAR[:maxMs] waits until the JS in env var VAR is truthy (slow machines, cold dev server).
+    const max = Number(rest[1] ?? 120000);
+    const t0 = Date.now();
+    let ok = false;
+    while (!ok && Date.now() - t0 < max) {
+      const r = await send("Runtime.evaluate", { expression: `!!(${process.env[rest[0]]})`, returnByValue: true });
+      ok = r.result?.result?.value === true;
+      if (!ok) await sleep(500);
+    }
+    console.log(`until ${rest[0]} -> ${ok ? "ok" : "TIMED OUT"} after ${Date.now() - t0} ms`);
+  } else if (kind === "tap") {
+    const [x, y, ms = 80] = rest.map(Number);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await sleep(ms);
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } else if (kind === "drag") {
+    const [x1, y1, x2, y2, ms = 400] = rest.map(Number);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x1, y: y1 }] });
+    for (let i = 1; i <= 10; i++) {
+      await sleep(ms / 10);
+      await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x1 + ((x2 - x1) * i) / 10, y: y1 + ((y2 - y1) * i) / 10 }] });
+    }
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } else if (kind === "fps") {
     // Frames per second over N ms, plus which GPU the page actually got.
     const ms = Number(rest[0] ?? 3000);

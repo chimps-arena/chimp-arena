@@ -195,10 +195,10 @@ export function WorldMap({
         <div className="mb-2 flex items-center justify-between text-white">
           <div className="text-sm font-black uppercase tracking-wider text-amber-300">Astroworld · map</div>
           <button type="button" onClick={onClose} className="rounded bg-white/10 px-3 py-1 text-xs hover:bg-white/20">
-            Close <span className="text-white/50">(M / Esc)</span>
+            Close <span className="text-white/50 touchui:hidden">(M / Esc)</span>
           </button>
         </div>
-        <div className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-white/80">
+        <div className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-white/80 touchui:landscape:hidden">
           <span>
             <span className="text-amber-300">▲</span> You
           </span>
@@ -228,6 +228,11 @@ export function WorldMap({
           <svg
             viewBox={`0 0 ${SIZE} ${SIZE}`}
             className="mx-auto h-full w-auto max-w-full"
+            // A tap on a lot shows its card (phones have no hover); tapping the map itself clears it.
+            onClick={(e) => {
+              const id = (e.target as Element).getAttribute?.("data-prop");
+              setHover(id ? (byId.get(id) ?? null) : null);
+            }}
             onMouseMove={(e) => {
               const id = (e.target as Element).getAttribute?.("data-prop");
               setHover(id ? (byId.get(id) ?? null) : null);

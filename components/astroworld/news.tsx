@@ -12,6 +12,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Html } from "./drei-html";
+import { useTouchMode } from "./input-mode";
 import * as THREE from "three";
 import { DISTRICTS, LOT_SPACING } from "@chimp-arena/shared";
 import { endTalk, registerInteractable, type NpcSpec } from "./npcs";
@@ -164,6 +165,7 @@ function useImageTexture(src: string | undefined) {
 
 /** A newsstand in the world. Registers itself so E opens the reader. */
 export function NewsKiosk({ news, spot }: { news: NewsIndex; spot: NewsSpot }) {
+  const touch = useTouchMode();
   useEffect(() => {
     // The reading spot is just in front of the screen.
     const fx = spot.x + Math.sin(spot.ry) * 3.2;
@@ -200,7 +202,7 @@ export function NewsKiosk({ news, spot }: { news: NewsIndex; spot: NewsSpot }) {
       <Html position={[0, 5.75, -0.5]} center distanceFactor={14} style={{ pointerEvents: "none" }}>
         <div className="whitespace-nowrap rounded border border-red-500/70 bg-black/75 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wider text-red-400">
           Astro-News · Breaking
-          <div className="text-[9px] font-normal normal-case text-white/70">Press E here to read issue {news.issue}</div>
+          <div className="text-[9px] font-normal normal-case text-white/70">{touch ? `Walk up and tap Read for issue ${news.issue}` : `Press E here to read issue ${news.issue}`}</div>
         </div>
       </Html>
     </group>
@@ -242,7 +244,7 @@ export function NewsReader({ news }: { news: NewsIndex }) {
             </div>
           </div>
           <button type="button" onClick={endTalk} className="rounded bg-white/10 px-3 py-1 text-xs hover:bg-white/20">
-            Close <span className="text-white/50">(Esc)</span>
+            Close <span className="text-white/50 touchui:hidden">(Esc)</span>
           </button>
         </div>
         <div className="relative min-h-0 flex-1">
