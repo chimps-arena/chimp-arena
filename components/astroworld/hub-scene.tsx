@@ -85,6 +85,8 @@ import { exchangeColliders } from "./items";
 import { Effects, fx, RoverModel } from "./fx";
 import { GearModel } from "./gear";
 import { autoDropToLow, nextChoice, quality, qualityStore, setQualityChoice } from "./quality";
+import { ShaderGate } from "./shader-gate";
+import { StaticMatrices } from "./static-matrices";
 import { DrivenRover, ShowroomLot, ShowroomStar, SkyTraffic } from "./vehicles";
 
 const SHOWROOM_ROVER = <ShowroomStar fallback={<RoverModel color="#a855f7" />} />;
@@ -1341,6 +1343,10 @@ const World3D = memo(function World3D({
       <color attach="background" args={["#120c2a"]} />
       <fog key={q.tier} attach="fog" args={["#3a2760", q.fog[0], q.fog[1]]} />
       <FrameGuard />
+      {/* new models wait hidden until their shaders compile, instead of freezing the page */}
+      <ShaderGate />
+      {/* things that never move stop having their position maths redone every frame */}
+      <StaticMatrices />
       <WorldLighting />
       {/*
         Last safety net: every model already has its own fallback, but if anything

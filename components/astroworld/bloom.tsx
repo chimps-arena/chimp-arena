@@ -25,6 +25,20 @@ import { qualityStore } from "./quality";
  * The game's glow: High graphics only. Phones, tablets and Low graphics skip
  * it to keep their frame rate; their neon is still bright, just without halos.
  */
+/** The live bloom pipeline, if any (one per page). */
+let liveComposer: EffectComposer | null = null;
+
+/**
+ * Where the world is drawn while bloom is on: an off-screen buffer, not the
+ * canvas. Shaders are built differently for the two (colour space, tone
+ * mapping), so anything compiling shaders ahead of time (shader-gate.tsx) has
+ * to aim at this, or it builds the wrong ones and the real ones still stall
+ * the first time they are drawn. Null when bloom is off.
+ */
+export function bloomRenderTarget(): THREE.WebGLRenderTarget | null {
+  return liveComposer ? liveComposer.readBuffer : null;
+}
+
 export function GameBloom() {
   // ?bloom=0 turns it off (for speed comparisons). Low graphics (phones, weak
   // GPUs: see quality.ts) skips it too, and it follows a High/Low switch live.
@@ -48,8 +62,10 @@ export function Bloom({ strength = 0.55, radius = 0.4, threshold = 1 }: { streng
     c.addPass(new OutputPass());
     composer.current = c;
     bloom.current = b;
+    liveComposer = c;
     return () => {
       composer.current = null;
+      if (liveComposer === c) liveComposer = null;
       b.dispose();
       c.dispose();
     };

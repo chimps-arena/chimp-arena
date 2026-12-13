@@ -121,9 +121,13 @@ let lastStep = 0;
 export const sfx = {
   /** Your own rifle: punchy crack + low thump. */
   shot() {
-    noiseBurst({ dur: 0.12, gain: 0.9, freq: 1800, q: 0.7, decay: 0.12 });
-    noiseBurst({ dur: 0.25, gain: 0.5, freq: 400, q: 0.8, type: "lowpass", decay: 0.25 });
-    tone({ freq: 140, to: 50, dur: 0.12, gain: 0.5, type: "triangle" });
+    // No two rounds sound quite alike: a held trigger shouldn't sound like a loop.
+    const v = 0.93 + Math.random() * 0.14;
+    tone({ freq: 2600 * v, to: 700, dur: 0.028, gain: 0.22, type: "square" }); // the snap
+    noiseBurst({ dur: 0.12, gain: 0.9, freq: 1800 * v, q: 0.7, decay: 0.12 });
+    noiseBurst({ dur: 0.3, gain: 0.55, freq: 380 * v, q: 0.8, type: "lowpass", decay: 0.3 });
+    tone({ freq: 150 * v, to: 42, dur: 0.16, gain: 0.6, type: "triangle" }); // the thump
+    noiseBurst({ dur: 0.05, gain: 0.16, freq: 5200, q: 3, when: 0.045 }); // bolt cycling
   },
   /** Someone else's shot, quieter and duller with distance. */
   remoteShot(distance: number, side: number) {
