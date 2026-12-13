@@ -20,6 +20,7 @@ import { NameBoard } from "./name-board";
 import { CoreNeon } from "./core-neon";
 import { ModelErrorBoundary } from "./model-error-boundary";
 import { quality } from "./quality";
+import { MergeStatic } from "./merge-static";
 import { NeonCantina } from "./neon-cantina";
 import { GravityWellLounge } from "./gravity-well-lounge";
 import { FoundersClub } from "./founders-club";
@@ -626,7 +627,10 @@ export const Building = memo(function Building({
       {heroWanted && (
         <group visible={!simple}>
           <ModelErrorBoundary fallback={code} what={`building model (${prop.id})`}>
-            <Suspense fallback={code}>{hero()}</Suspense>
+            <Suspense fallback={code}>
+              {/* its non-moving pieces become a few merged meshes: ~300 draw calls down to a handful */}
+              <MergeStatic>{hero()}</MergeStatic>
+            </Suspense>
           </ModelErrorBoundary>
         </group>
       )}
