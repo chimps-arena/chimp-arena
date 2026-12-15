@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "@/components/session-provider";
 import { WalletConnect } from "@/components/wallet-connect";
 import { shortWallet } from "@/lib/format";
-import { disconnectPhantom } from "@/lib/phantom";
+import { disconnectSignInWallet } from "@/lib/wallets";
 import { TOKEN_SYMBOL } from "@/lib/game/economy";
 import { Flame } from "lucide-react";
 import { Lamp, tint } from "@/components/hud";
@@ -53,7 +53,7 @@ export function NavBar() {
 
   async function fullDisconnect() {
     await logout();
-    await disconnectPhantom();
+    await disconnectSignInWallet();
   }
 
   return (

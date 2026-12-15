@@ -12,9 +12,9 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 
 /**
  * Wallet-adapter context. Scoped to routes that build/sign real transactions
- * (currently just /mint) — the rest of the app authenticates with a direct
- * Phantom signMessage and doesn't need this. Phantom listed explicitly;
- * Solflare/Backpack still appear via Wallet Standard when installed.
+ * (Mint, Market, mining, the dashboard) — site sign-in is separate, see
+ * lib/wallets.ts. Phantom is listed explicitly; Solflare, Jupiter, Backpack
+ * and others appear via Wallet Standard when installed.
  */
 export function SolanaProvider({ children }: { children: React.ReactNode }) {
   const endpoint = useMemo(() => chainEndpoint(), []);
