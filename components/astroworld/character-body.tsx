@@ -278,7 +278,7 @@ function holdRifle(rt: GlbRuntime, outer: THREE.Object3D, rifle: THREE.Object3D,
   const yaw = low * 0.75;
   const out = 0.27 - kick;
   // The character's right side is -x (it faces +z).
-  rifle.position.set(chestAt.x - 0.15 + low * 0.1 + Math.sin(yaw) * cosP * out, chestAt.y - 0.03 - low * 0.08 + sinP * out, chestAt.z + 0.04 + Math.cos(yaw) * cosP * out);
+  rifle.position.set(chestAt.x - 0.15 + low * 0.1 + Math.sin(yaw) * cosP * out, chestAt.y - 0.13 - low * 0.08 + sinP * out, chestAt.z + 0.04 + Math.cos(yaw) * cosP * out);
   RIFLE_EULER.set(-pitch - kick * 1.2, yaw, low * 0.25);
   rifle.quaternion.setFromEuler(RIFLE_EULER);
   rifle.updateWorldMatrix(false, false);
