@@ -9,9 +9,10 @@
  * before confirm ran, instead of handing the property to someone else).
  */
 import { Connection, PublicKey } from "@solana/web3.js";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { chainEndpoint } from "@/lib/chain/connection";
-import { ASTRO_CORP_WALLET, CHIMP_DECIMALS, CHIMP_MINT } from "@/lib/chain/mint-config";
+import { CHIMP_DECIMALS } from "@/lib/chain/mint-config";
+import { checkPayment, markAffiliatePaid, stagedAffiliateSplit } from "@/lib/affiliate-split";
+import { recordBuyerReferral } from "@/lib/referral-server";
 import { PROPERTIES_COLLECTION } from "@/lib/chain/property-mint-config";
 import { moveIntoCollection } from "@/lib/chain/collection-join";
 import { verifyCreatedAsset } from "@/lib/chain/verify-created-asset";
@@ -48,6 +49,9 @@ export async function finalizePropertyPurchase(
   db: Db,
   pending: PendingPropertyMint,
   signature: string,
+  /** The buyer's own confirm request, when there is one - never another
+   *  visitor's request finishing this purchase on the buyer's behalf. */
+  buyerReq: Request | null = null,
 ): Promise<FinalizeResult> {
   const { property_id: propertyId, wallet, asset_address: assetAddress } = pending;
 
@@ -71,24 +75,18 @@ export async function finalizePropertyPurchase(
   // The buyer's browser holds every key that signed this transaction
   // (app/api/land/prepare), so nothing in it is trusted: the payment went
   // buyer -> Astro Corp for at least the price, this transaction touched
-  // the staged asset, and (below) the NFT itself is the staged one.
-  const mint = new PublicKey(CHIMP_MINT);
-  const buyerAta = getAssociatedTokenAddressSync(mint, new PublicKey(wallet)).toBase58();
-  const astroAta = getAssociatedTokenAddressSync(mint, new PublicKey(ASTRO_CORP_WALLET)).toBase58();
+  // the staged asset, and (below) the NFT itself is the staged one. If
+  // prepare staged an affiliate split for this NFT, 90% to Astro Corp plus
+  // 10% to that affiliate also counts (lib/affiliate-split.ts).
   const priceBase = BigInt(property.price_chimp) * 10n ** BigInt(CHIMP_DECIMALS);
-  const paidEnough = tx.transaction.message.instructions.some((ix) => {
-    if (!("parsed" in ix) || ix.program !== "spl-token") return false;
-    const parsed = ix.parsed as { type?: string; info?: Record<string, unknown> };
-    if (parsed.type !== "transfer" && parsed.type !== "transferChecked") return false;
-    const info = parsed.info ?? {};
-    if (info.destination !== astroAta || info.source !== buyerAta) return false;
-    const raw = BigInt(
-      (info.tokenAmount as { amount?: string } | undefined)?.amount ??
-        (info.amount as string | undefined) ??
-        "0",
-    );
-    return raw >= priceBase;
-  });
+  const split = await stagedAffiliateSplit(db, { assetAddress, buyer: wallet, kind: "property", signature });
+  let paidEnough = false;
+  let affiliatePaid = false;
+  try {
+    ({ paid: paidEnough, affiliatePaid } = checkPayment(tx, wallet, priceBase, split));
+  } catch {
+    return { ok: false, status: 400, error: "bad wallet" };
+  }
   const assetCreated = tx.transaction.message.accountKeys.some((k) => k.pubkey.toBase58() === assetAddress);
   if (!paidEnough || !assetCreated) {
     return { ok: false, status: 422, error: "transaction doesn't match the staged purchase" };
@@ -104,6 +102,10 @@ export async function finalizePropertyPurchase(
     console.error("land confirm: created NFT doesn't match the staged purchase", { propertyId, signature, mismatch });
     return { ok: false, status: 422, error: `NFT doesn't match the staged purchase (${mismatch})` };
   }
+
+  // Credit whoever's link brought a buyer who never signed in, before the
+  // sale is recorded (lib/referral-server.ts).
+  await recordBuyerReferral(db, buyerReq, wallet, affiliatePaid ? (split?.wallet ?? null) : null);
 
   // Replay guard + audit trail. A duplicate means an earlier confirm already
   // recorded it - fall through so a retry can still finish the collection
@@ -148,6 +150,7 @@ export async function finalizePropertyPurchase(
   }
 
   await db.from("pending_property_mints").delete().eq("property_id", propertyId);
+  if (affiliatePaid) await markAffiliatePaid(db, assetAddress, signature);
 
   if (!(await moveIntoCollection(assetAddress, PROPERTIES_COLLECTION))) {
     warning ??=

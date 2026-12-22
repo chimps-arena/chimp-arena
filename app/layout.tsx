@@ -6,6 +6,8 @@ import { WalletSessionGuard } from "@/components/wallet-session-guard";
 import { TxTrackerProvider } from "@/components/tx-tracker";
 import { AppScene } from "@/components/app-scene";
 import { NavBar } from "@/components/nav-bar";
+import { RefCapture } from "@/components/growth/ref-capture";
+import { WelcomeBack } from "@/components/growth/welcome-back";
 import { CopyContractAddress, SocialLinks } from "@/components/social-links";
 import { BUY_CHIMP_URL, CHART_URL, SIMILAR_GAMES, SOLSCAN_TOKEN_URL } from "@/lib/links";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
@@ -40,17 +42,17 @@ const hudFont = Chakra_Petch({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   title: {
-    default: "Astrochimpz | Play-to-earn space game on Solana ($CHIMP)",
+    default: "Astrochimpz | Space game on Solana ($CHIMP)",
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  keywords: ["Astrochimpz", "$CHIMP", "CHIMP token", "Solana game", "play to earn", "web3 game", "NFT game", "Astrochimp NFT", "GameFi"],
+  keywords: ["Astrochimpz", "$CHIMP", "CHIMP token", "Solana game", "space game", "web3 game", "NFT game", "Astrochimp NFT", "GameFi"],
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: SITE_ORIGIN,
-    title: "Astrochimpz · Play-to-earn space game on Solana",
+    title: "Astrochimpz · Space game on Solana",
     description:
       "Missions, rivalry and crew competition for the $CHIMP community. Fortune lies in the unknown.",
     siteName: "Astrochimpz",
@@ -59,7 +61,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     site: "@Astrochimpz",
-    title: "Astrochimpz · Play-to-earn space game on Solana",
+    title: "Astrochimpz · Space game on Solana",
     description:
       "Missions, rivalry and crew competition for the $CHIMP community. Fortune lies in the unknown.",
     images: ["/og.jpg"],
@@ -87,9 +89,11 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <AppScene />
+        <RefCapture />
         <SessionProvider>
           <TxTrackerProvider>
             <WalletSessionGuard />
+            <WelcomeBack />
             <NavBar />
             <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
               {children}
@@ -109,11 +113,12 @@ export default function RootLayout({
                   <SocialLinks />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
-                  <span>© {new Date().getFullYear()} Astrochimpz</span>
+                  <span>© {new Date().getFullYear()} Astrochimpz LLC</span>
                   <a href={CHART_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Chart</a>
                   <a href={SOLSCAN_TOKEN_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Solscan</a>
                   <a href="/whitepaper" className="hover:text-foreground">Whitepaper</a>
                   <a href="/legal" className="hover:text-foreground">Legal</a>
+                  <a href="/legal/mint-license" className="hover:text-foreground">NFT Mint Terms</a>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted" style={{ borderColor: "var(--hud-edge)" }}>
                   <span className="hud-label">Other web3 games</span>

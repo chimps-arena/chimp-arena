@@ -1,5 +1,54 @@
 [
  {
+  "hash": "00f0cc5",
+  "date": "2026-11-27",
+  "kind": "Fix",
+  "area": "Growth",
+  "text": "Welcome-back XP burst fires on the click, save runs behind it"
+ },
+ {
+  "hash": "d6b5bfe",
+  "date": "2026-11-27",
+  "kind": "New",
+  "area": "Growth",
+  "text": "Welcome-back popup with a daily XP gift"
+ },
+ {
+  "hash": "7136794",
+  "date": "2026-11-27",
+  "kind": "Fix",
+  "area": "Wallet",
+  "text": "Ledger users can sign in"
+ },
+ {
+  "hash": "8ba594e",
+  "date": "2026-11-27",
+  "kind": "New",
+  "area": "Growth",
+  "text": "Share cards, X + Telegram brag buttons, referrals, Mission Control rebuild"
+ },
+ {
+  "hash": "915c154",
+  "date": "2026-11-27",
+  "kind": "Fix",
+  "area": "Properties",
+  "text": "Record sales for wallets that never signed in; hide paid properties"
+ },
+ {
+  "hash": "d760ee4",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "Homepage",
+  "text": "Live social proof, roadmap and launch-news sign-up"
+ },
+ {
+  "hash": "ae2ed83",
+  "date": "2026-11-21",
+  "kind": "Fix",
+  "area": "NFTs",
+  "text": "Property metadata says WebP for Irys art; tidier description"
+ },
+ {
   "hash": "9415fe2",
   "date": "2026-11-21",
   "kind": "Fix",

@@ -274,6 +274,17 @@ export function LandMarket() {
                     Connect the wallet holding your $CHIMP to buy this property.
                   </p>
                 )}
+                <p className="text-xs text-muted">
+                  By continuing you agree to the{" "}
+                  <a href="/legal/mint-license" target="_blank" rel="noopener" className="text-accent underline">
+                    NFT Mint &amp; License Terms
+                  </a>{" "}
+                  and the{" "}
+                  <a href="/legal" target="_blank" rel="noopener" className="text-accent underline">
+                    Terms of Service
+                  </a>
+                  .
+                </p>
                 <div className="flex gap-2">
                   <button
                     className="hud-btn flex-1"
