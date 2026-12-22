@@ -51,6 +51,8 @@ export interface Crew {
   id: string;
   slug: string;
   name: string;
+  /** 2-4 capitals shown before a member's name in Astroworld. */
+  tag: string;
   emoji: string;
   color: string; // hex, used for accents
   blurb: string;
