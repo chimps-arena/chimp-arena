@@ -2,6 +2,7 @@
 
 import { useSession } from "@/components/session-provider";
 import { LeaderboardTables } from "@/components/leaderboard-tables";
+import { ArenaLeaderboard } from "@/components/arena-leaderboard";
 import { PageHeader } from "@/components/hud";
 
 export default function LeaderboardPage() {
@@ -22,6 +23,7 @@ export default function LeaderboardPage() {
         initial={null}
         highlightWallet={me?.player?.wallet ?? null}
       />
+      <ArenaLeaderboard highlightHandle={me?.player?.handle ?? null} />
     </div>
   );
 }
