@@ -20,6 +20,7 @@ import { Html } from "./drei-html";
 import { useTouchMode } from "./input-mode";
 import { sfx } from "./audio";
 import { registerInteractable, type NpcSpec } from "./npcs";
+import { matchRoom, useInMatchRoom } from "./arena-match";
 import { chapter2Done, recordTrial, storyStore, TRIAL_CHAMPION, TRIAL_PASS } from "./story-state";
 
 export const TRIAL_SECONDS = 60;
@@ -90,7 +91,8 @@ if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") {
 }
 
 export function startTrial() {
-  if (trial.running) return;
+  // Drone trials belong to the open world; a match room has real opponents.
+  if (trial.running || matchRoom.get().where === "arena") return;
   drones.forEach(placeDrone);
   setTrial({ ...trial, running: true, endsAt: Date.now() + TRIAL_SECONDS * 1000, score: 0 });
   sfx.objective();
@@ -179,7 +181,8 @@ const GATE_SPEC: NpcSpec = {
 
 export function Arena() {
   const touch = useTouchMode();
-  useEffect(() => registerInteractable(GATE_SPEC, TRIAL_GATE.x, TRIAL_GATE.z), []);
+  const inMatch = useInMatchRoom();
+  useEffect(() => (inMatch ? undefined : registerInteractable(GATE_SPEC, TRIAL_GATE.x, TRIAL_GATE.z)), [inMatch]);
   const meshes = useRef<(THREE.Object3D | null)[]>([]);
   useFrame(({ clock }) => tickTrial(clock.elapsedTime, meshes.current));
 
@@ -252,12 +255,14 @@ export function Arena() {
         <mesh material={trimMat} position={[0, 1.25, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.9, 1.25, 8]} />
         </mesh>
+        {!inMatch && (
         <Html position={[0, 3.6, 0]} center distanceFactor={14} zIndexRange={[4, 0]} style={{ pointerEvents: "none" }}>
           <div className="whitespace-nowrap rounded border border-amber-400/70 bg-black/75 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wider text-amber-300">
             Trial gate
             <div className="text-[9px] font-normal normal-case text-white/70">{touch ? "Walk up and tap Start for a 60-second trial" : "Press E to start a 60-second trial"}</div>
           </div>
         </Html>
+        )}
         <Html position={[0, ARENA_WALL_HEIGHT + 9, -ARENA.radius]} center distanceFactor={40} style={{ pointerEvents: "none" }}>
           <div className="whitespace-nowrap rounded-lg border-2 border-amber-400 bg-[#1a0f2e]/90 px-4 py-2 text-center shadow-[0_0_30px_rgba(245,179,1,0.6)]">
             <div className="text-2xl font-black tracking-widest text-amber-300">THE ARENA</div>
@@ -305,7 +310,7 @@ export function TrialHud() {
     const left = Math.max(0, Math.ceil((t.endsAt - now) / 1000));
     return (
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center">
-        <div className="rounded-xl border border-amber-400/60 bg-black/75 px-5 py-2 text-center text-white">
+        <div className="gh-panel gh-edge-gold px-5 py-2 text-center">
           <div className="text-[10px] uppercase tracking-[0.3em] text-amber-300">Arena trial</div>
           <div className="flex items-baseline gap-5">
             <span className={`text-3xl font-black tabular-nums ${left <= 10 ? "text-red-400" : ""}`}>{left}s</span>
@@ -323,7 +328,7 @@ export function TrialHud() {
     const verdict = t.last >= TRIAL_CHAMPION ? "Champion!" : t.last >= TRIAL_PASS ? "Trial passed" : "Not this time";
     return (
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center">
-        <div className="rounded-xl border border-amber-400/60 bg-black/80 px-6 py-3 text-center text-white">
+        <div className="gh-panel gh-edge-gold px-6 py-3 text-center">
           <div className="text-2xl font-black text-amber-300">{verdict}</div>
           <div className="text-sm">
             {t.last} drones · best {s.trialBest}

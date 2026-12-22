@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { Callbacks, Client, CloseCode, type Room } from "@colyseus/sdk";
 import {
   arenaCovers,
+  arenaMatchCovers,
   landmarkCovers,
   buildingCover,
   groundHeight,
@@ -54,6 +55,7 @@ import {
   CORE_ZONE,
   type CharacterLook,
   type HubChatBroadcast,
+  type ArenaMatchEnd,
   type HubKillBroadcast,
   type HubMode,
   type HubRespawnMessage,
@@ -64,7 +66,7 @@ import {
 import { idlePose, type PoseInput } from "./chimp-rig";
 import { CharacterBody, fetchModelIndex, ModelIndexContext, type ModelIndex } from "./character-body";
 import { Building, type WorldProperty } from "./buildings";
-import { GameBloom } from "./bloom";
+import { GameBloom, bloomAllowed } from "./bloom";
 import { ModelErrorBoundary } from "./model-error-boundary";
 import { DISTRICT_HALF, SHOWROOM, STATIC_COLLIDERS, WorldLighting, WorldScenery } from "./world";
 import { endTalk, npcPositions, Npcs, playerPosition, npcTalkStore, toggleTalk, trackPlayerForNpcs } from "./npcs";
@@ -76,10 +78,12 @@ import { Roadside, ROADSIDE_COVERS } from "./roadside";
 import { WildLandmarks } from "./landmarks";
 import { GrandPrix, RaceHud, trackRacer } from "./grand-prix";
 import { WorldMap } from "./world-map";
+import { ArrowLeft, Camera, Car, Crosshair, Footprints, Map as MapIcon, Maximize, Menu, MessageCircle, MessageSquareText, Settings, Sparkle, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { audioStore, setMuted, sfx, startAudio } from "./audio";
 import { Story } from "./story";
 import { ObjectiveMarker, ObjectiveTracker } from "./objective";
 import { Arena, arenaShot, TrialHud } from "./arena";
+import { ArenaMatchCover, ArenaMatchHud, fireAllowed, isWatching, matchRoom, OPEN_WORLD, SpectatorCam, type Venue } from "./arena-match";
 import { adjustRep, HIDEOUT, isDone, storyStore } from "./story-state";
 import { fetchNews, NEWS_SPOTS, NewsKiosk, type NewsIndex } from "./news";
 import { exchangeColliders } from "./items";
@@ -87,12 +91,18 @@ import { Effects, fx, RoverModel } from "./fx";
 import { GearModel } from "./gear";
 import { autoDropToLow, nextChoice, quality, qualityStore, setQualityChoice } from "./quality";
 import { ShaderGate } from "./shader-gate";
+import { LightBudget } from "./light-budget";
+import { BotTag, CrewTag } from "./crew-tag";
 import { StaticMatrices } from "./static-matrices";
 import { gunFeel } from "./gun-feel";
 import { DrivenRover, ShowroomLot, ShowroomStar, SkyTraffic } from "./vehicles";
 import { inputMode, useTouchMode } from "./input-mode";
 import { AIM_ASSIST, nearestToCrosshair, type AssistTarget } from "./aim-assist";
 import { emptyTouchInput, TouchControls, useFullscreen, usePhoneScreen, type TouchInput } from "./touch-controls";
+import { DoorCam, FrontDoor } from "./front-door";
+import { ArenaRadar, ControlsCard, KillToast } from "./match-feel";
+import { matchEnded, openCareer } from "./career";
+import { FeedbackButton, FeedbackForm } from "./feedback";
 
 const SHOWROOM_ROVER = <ShowroomStar fallback={<RoverModel color="#a855f7" />} />;
 const SHOWROOM_LOT = <ShowroomLot />;
@@ -118,6 +128,10 @@ interface NetPlayer {
   alive: boolean;
   kills: number;
   deaths: number;
+  crewTag: string;
+  crewColor: string;
+  /** A fighter the server plays (Arena matches). */
+  bot: boolean;
 }
 
 interface HubState {
@@ -179,6 +193,9 @@ interface LocalHud {
 
 function NameTag({
   name,
+  crewTag,
+  crewColor,
+  bot = false,
   look,
   bubble,
   height,
@@ -187,6 +204,9 @@ function NameTag({
   hidden = false,
 }: {
   name: string;
+  crewTag?: string;
+  crewColor?: string;
+  bot?: boolean;
   look: CharacterLook;
   bubble?: string;
   height: number;
@@ -204,7 +224,11 @@ function NameTag({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={look.image} alt="" className="h-6 w-6 rounded-sm object-cover" style={{ outline: `1px solid ${tier}` }} />
           <div className="leading-tight">
-            <div className="text-[11px] font-semibold">{name}</div>
+            <div className="text-[11px] font-semibold">
+              <CrewTag tag={crewTag} color={crewColor} />
+              {name}
+              <BotTag bot={bot} />
+            </div>
             <div className="text-[8px] font-bold uppercase tracking-wider" style={{ color: tier }}>
               {look.name} · {TIER_LABEL[look.tier]}
             </div>
@@ -285,7 +309,7 @@ function RemoteChimp({ player, bubble }: { player: NetPlayer; bubble?: string })
       <group visible={!rover}>
         <CharacterBody look={look} pose={getPose} />
       </group>
-      <NameTag name={player.name} look={look} bubble={bubble} height={rover ? 3.3 : 2.45} hp={view.hp} showHp={view.armed && view.hp < MAX_HP} hidden={!view.alive} />
+      <NameTag name={player.name} crewTag={player.crewTag} crewColor={player.crewColor} bot={player.bot} look={look} bubble={bubble} height={rover ? 3.3 : 2.45} hp={view.hp} showHp={view.armed && view.hp < MAX_HP} hidden={!view.alive} />
     </group>
   );
 }
@@ -516,7 +540,7 @@ function stepLocal(c: LocalCtx, rawDt: number) {
   const reloading = st.reloadUntil !== 0;
   const camDir = new THREE.Vector3();
   camera.getWorldDirection(camDir);
-  if ((st.firing || touch.fire) && armed && st.view !== "face" && !reloading && now - st.lastShot >= FIRE_INTERVAL_MS + 5) {
+  if ((st.firing || touch.fire) && armed && fireAllowed(room) && st.view !== "face" && !reloading && now - st.lastShot >= FIRE_INTERVAL_MS + 5) {
     if (st.ammo <= 0) {
       st.reloadUntil = now + RELOAD_MS;
       room.send("reload");
@@ -856,7 +880,7 @@ function LocalPlayer({
         <group ref={body}>
           <CharacterBody look={look} pose={getPose} />
         </group>
-        <NameTag name={`${me.name} (you)`} look={look} bubble={bubble} height={mode === "rover" ? 3.3 : 2.45} hp={me.hp} showHp={false} hidden={!bubble} />
+        <NameTag name={`${me.name} (you)`} crewTag={me.crewTag} crewColor={me.crewColor} look={look} bubble={bubble} height={mode === "rover" ? 3.3 : 2.45} hp={me.hp} showHp={false} hidden={!bubble} />
       </group>
     </>
   );
@@ -1001,11 +1025,27 @@ interface Connection {
 
 const CONNECTING: Connection = { status: "connecting", room: null, ids: [], error: null };
 
+/**
+ * The signed-in player's pass for the game server (handle, level, crew), or
+ * nothing: not signed in, passes not set up, or the site is unreachable. The
+ * game works either way; without one you are a visitor with no crew.
+ */
+async function fetchPass(): Promise<string | undefined> {
+  try {
+    const res = await fetch("/api/astroworld/pass", { cache: "no-store" });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as { pass?: string | null };
+    return body.pass ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 interface Kill extends HubKillBroadcast {
   at: number;
 }
 
-function useHubRoom(name: string | undefined, initialSkin: string) {
+function useHubRoom(name: string | undefined, loggedIn: boolean, initialSkin: string, venue: Venue, onArenaFail: (why: string) => void, enabled: boolean) {
   const [attempt, setAttempt] = useState(0);
   const [conn, setConn] = useState<Connection>(CONNECTING);
   const [chat, setChat] = useState<HubChatBroadcast[]>([]);
@@ -1028,19 +1068,30 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
   }, []);
 
   useEffect(() => {
+    // Still at the front door: nobody is put into the world until they choose.
+    if (!enabled) return;
     let cancelled = false;
     let room: Room | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     (async () => {
       try {
-        const joined = await new Client(SERVER_URL).joinOrCreate("hub", { name, skin: skinRef.current });
+        // A fresh pass for every join (they last minutes): it is what gives a signed-in player their handle and crew.
+        const pass = loggedIn ? await fetchPass() : undefined;
+        if (cancelled) return;
+        // An Arena match is its own room on the same server; the open world is "hub".
+        const joined =
+          venue.where === "arena"
+            ? await new Client(SERVER_URL).joinOrCreate("arena", { name, skin: skinRef.current, spectate: venue.spectate, pass })
+            : await new Client(SERVER_URL).joinOrCreate("hub", { name, skin: skinRef.current, at: venue.back ? "arena" : undefined, pass });
         autoRetries.current = 0;
         if (cancelled) {
           void joined.leave();
           return;
         }
         room = joined;
+        // The server times the connection so shots are checked against what this player saw.
+        joined.onMessage("ping", (id: number) => joined.send("pong", id));
         const players = new Set<string>();
         const refresh = () => setConn((c) => ({ ...c, ids: [...players] }));
 
@@ -1055,7 +1106,7 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
         });
         joined.onMessage("chat", (line: HubChatBroadcast) => setChat((prev) => [...prev.slice(-49), line]));
         joined.onMessage("kill", (k: HubKillBroadcast) => {
-          stores.kills.set([...stores.kills.get().slice(-5), { ...k, at: Date.now() }]);
+          stores.kills.set([...stores.kills.get().slice(-39), { ...k, at: Date.now() }]);
           if (k.killer === joined.sessionId) {
             sfx.kill();
             stores.killAt.set(Date.now());
@@ -1065,6 +1116,8 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
           }
           if (k.victim === joined.sessionId) sfx.death();
         });
+        // An Arena match ended: its Glory goes on the player's career (the results card shows it).
+        joined.onMessage("matchEnd", (end: ArenaMatchEnd) => matchEnded(end, joined.sessionId));
         joined.onMessage("shot", (shot: HubShotBroadcast) => {
           if (shot.from === joined.sessionId) {
             if (shot.hit) {
@@ -1074,8 +1127,10 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
             }
             return;
           }
-          const shooter = (joined.state as HubState).players.get(shot.from);
-          const me = (joined.state as HubState).players.get(joined.sessionId);
+          // A match can already be firing when you walk in: shots may arrive before the first state does.
+          const known = (joined.state as Partial<HubState>).players;
+          const shooter = known?.get(shot.from);
+          const me = known?.get(joined.sessionId);
           if (me) {
             const dx = shot.o.x - me.x;
             const dz = shot.o.z - me.z;
@@ -1120,6 +1175,11 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
         setConn({ status: "online", room: joined, ids: [...players], error: null });
       } catch (err) {
         if (cancelled) return;
+        // Couldn't get into a match: go back to the open world instead of showing "offline".
+        if (venue.where === "arena") {
+          onArenaFail(err instanceof Error ? err.message : String(err));
+          return;
+        }
         // A slow first load or a network blip shouldn't kick anyone out:
         // retry quietly a couple of times before showing "offline".
         if (autoRetries.current < 2) {
@@ -1137,7 +1197,7 @@ function useHubRoom(name: string | undefined, initialSkin: string) {
       if (retryTimer) clearTimeout(retryTimer);
       if (room) void room.leave();
     };
-  }, [name, attempt, stores]);
+  }, [name, loggedIn, attempt, stores, venue, onArenaFail, enabled]);
 
   return { ...conn, chat, stores, respawnSeq, getRespawn, retry, setJoinSkin };
 }
@@ -1178,7 +1238,7 @@ function Minimap({ players, meId, places }: { players: { id: string; x: number; 
   const tx = mapX;
   const tz = mapZ;
   return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="h-24 w-24 rounded-full border border-violet-400/40 bg-black/85 sm:h-[150px] sm:w-[150px] touchui:h-24! touchui:w-24!">
+    <svg viewBox={`0 0 ${S} ${S}`} className="h-24 w-24 rounded-full border-2 border-violet-400/70 bg-[#0a0618]/90 shadow-[0_0_18px_-4px_#b57bff] sm:h-[150px] sm:w-[150px] touchui:h-24! touchui:w-24!">
       <MinimapBase places={places} />
       {players.map((p) =>
         p.id === meId ? (
@@ -1198,7 +1258,8 @@ function CharacterCard({ c, current, owned, onPick }: { c: CharacterLook; curren
     <button
       type="button"
       onClick={() => onPick(c.id)}
-      className={`group relative overflow-hidden rounded-lg border text-left transition ${current ? "border-amber-400 ring-2 ring-amber-400/60" : "border-white/10 hover:border-violet-400"}`}
+      className={`gh-card group relative overflow-hidden text-left ${current ? "gh-card-on" : ""}`}
+      aria-pressed={current}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={c.image} alt={c.name} loading="lazy" className="aspect-square w-full object-cover" />
@@ -1224,26 +1285,26 @@ function CharacterPicker({ current, owned, onPick, onClose }: { current: string;
     </div>
   );
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
-      <div className="max-h-full w-full max-w-4xl overflow-y-auto rounded-xl border border-violet-500/40 bg-[#110d22] p-4 text-white" onClick={(e) => e.stopPropagation()}>
+    <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/70 p-3" onClick={onClose}>
+      <div className="gh-panel gh-panel-solid max-h-full w-full max-w-4xl overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-lg font-bold">Choose your Astrochimp</div>
-            <div className="text-xs text-white/60">Test build: try any design. Later, only NFTs you hold can be worn.</div>
+            <div className="gh-title text-xl sm:text-2xl">Choose your chimp</div>
+            <div className="text-xs text-white/60">Beta: every design is free to wear. Later, only the NFTs you hold.</div>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg bg-white/10 px-3 py-1 text-sm hover:bg-white/20">
-            Close
+          <button type="button" onClick={onClose} className="gh-btn" aria-label="Close">
+            <X className="h-4 w-4" aria-hidden="true" /> Close
           </button>
         </div>
         {mine.length > 0 && (
           <>
-            <div className="mt-4 text-xs font-bold uppercase tracking-widest text-emerald-300">Your chimps</div>
+            <div className="gh-label mt-4 text-emerald-300">Your chimps</div>
             {grid(mine)}
           </>
         )}
         {tiers.map((tier) => (
           <div key={tier}>
-            <div className="mt-4 text-xs font-bold uppercase tracking-widest" style={{ color: TIER_COLOR[tier] }}>
+            <div className="gh-label mt-4" style={{ color: TIER_COLOR[tier] }}>
               {TIER_LABEL[tier]} · {CHARACTERS.filter((c) => c.tier === tier).length}
             </div>
             {grid(CHARACTERS.filter((c) => c.tier === tier))}
@@ -1275,25 +1336,35 @@ interface World3DProps {
   onToggleRover: () => void;
   respawnSeq: number;
   getRespawn: () => HubRespawnMessage | null;
+  /** In an Arena match room: draw the cover, and the spectator camera for anyone without a fighter's place. */
+  arenaMatch: boolean;
+  /** The front door is up: nobody is in the world yet, the camera circles the Core. */
+  door: boolean;
 }
 
 /**
- * Auto quality's safety net: if the frame rate stays under 24 fps on high for
- * two 4-second windows in a row (after the first 12 s, while models are still
- * loading), drop to low. Only in Auto: a player who picked High keeps it.
+ * Below this, High is not worth it: a shooter at 30-odd frames feels laggy,
+ * and the same machine holds 60 on Low. (It used to be 24: an Intel Iris Xe
+ * laptop on battery sat at 28-35 on High for good and never stepped down.)
+ */
+const GUARD_FPS = 40;
+/**
+ * Auto quality's safety net: if the frame rate stays under GUARD_FPS on high
+ * for three 4-second windows in a row (after the first 15 s, while models are
+ * still loading), drop to low. Only in Auto: a player who picked High keeps it.
  */
 const GUARD = { t: 0, frames: 0, slow: 0, since: 0 };
 function guardFrame(dt: number) {
   GUARD.since += dt;
-  if (GUARD.since < 12) return;
+  if (GUARD.since < 15) return;
   GUARD.t += dt;
   GUARD.frames++;
   if (GUARD.t < 4) return;
   const fps = GUARD.frames / GUARD.t;
   GUARD.t = 0;
   GUARD.frames = 0;
-  GUARD.slow = fps < 24 ? GUARD.slow + 1 : 0;
-  if (GUARD.slow >= 2 && autoDropToLow()) GUARD.slow = 0;
+  GUARD.slow = fps < GUARD_FPS ? GUARD.slow + 1 : 0;
+  if (GUARD.slow >= 3 && autoDropToLow()) GUARD.slow = 0;
 }
 
 function FrameGuard() {
@@ -1320,7 +1391,7 @@ function QualityButton({ row = false }: { row?: boolean }) {
   if (row) {
     return (
       <button type="button" onClick={() => setQualityChoice(nextChoice(s.choice))} className={MENU_ROW}>
-        <span className="w-6 text-center text-base">⚙</span>
+        <Settings className="h-4 w-6" aria-hidden="true" />
         <span className="flex-1">Graphics</span>
         <span className="text-xs text-white/60">{label}</span>
       </button>
@@ -1330,11 +1401,12 @@ function QualityButton({ row = false }: { row?: boolean }) {
     <button
       type="button"
       onClick={() => setQualityChoice(nextChoice(s.choice))}
-      className="rounded-lg border border-white/30 bg-black/70 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/90"
+      className="gh-btn"
       aria-label={`Graphics: ${label}`}
       title={`Graphics: ${label}${why}. Click to change.`}
     >
-      ⚙<span className="hidden sm:inline"> {label}</span>
+      <Settings className="h-4 w-4" aria-hidden="true" />
+      <span className="hidden sm:inline">{label}</span>
     </button>
   );
 }
@@ -1355,12 +1427,19 @@ const World3D = memo(function World3D({
   onToggleRover,
   respawnSeq,
   getRespawn,
+  arenaMatch,
+  door,
 }: World3DProps) {
   const state = room?.state as HubState | undefined;
   const q = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer).settings;
   // Antialiasing can only be chosen when the canvas is made: it follows the
   // quality at load time (a High/Low switch applies it on the next visit).
-  const [antialias] = useState(() => quality().antialias);
+  // Not when the glow will run: the world is then drawn into the glow's own
+  // buffer and only copied to the canvas, so an antialiased canvas smooths
+  // nothing and still costs every frame - and costs most after Auto steps
+  // down to Low mid-visit, when the world IS drawn straight to it (measured
+  // on Iris Xe: Low at 33-36 fps that way, against 52-60 without).
+  const [antialias] = useState(() => quality().antialias && !bloomAllowed());
   return (
     <Canvas
       // isolate: drei <Html> labels use huge z-indexes; this keeps them all
@@ -1380,8 +1459,11 @@ const World3D = memo(function World3D({
       <color attach="background" args={["#120c2a"]} />
       <fog key={q.tier} attach="fog" args={["#3a2760", q.fog[0], q.fog[1]]} />
       <FrameGuard />
+      {door && <DoorCam />}
       {/* new models wait hidden until their shaders compile, instead of freezing the page */}
       <ShaderGate />
+      {/* only the lamps nearest the camera are really lit; the number of lights never changes */}
+      <LightBudget />
       {/* things that never move stop having their position maths redone every frame */}
       <StaticMatrices />
       <WorldLighting />
@@ -1398,6 +1480,9 @@ const World3D = memo(function World3D({
       {news && NEWS_SPOTS.map((spot) => <NewsKiosk key={spot.key} news={news} spot={spot} />)}
       <SkyTraffic />
       <Arena />
+      {arenaMatch && <ArenaMatchCover />}
+      {/* state.players is undefined until the first sync from the server */}
+      {arenaMatch && room && state?.players && !state.players.get(room.sessionId) && <SpectatorCam room={room} />}
       <GrandPrix />
       <ObjectiveTracker getMe={playerPosition} />
       <Astroburger />
@@ -1507,6 +1592,7 @@ function LiveHud({
   stores,
   onToggleRover,
   onOpenPicker,
+  onFeedback,
   onChat,
   onToggleScores,
   onNextView,
@@ -1514,6 +1600,7 @@ function LiveHud({
   news,
   props,
   places,
+  arena,
 }: {
   room: Room | null;
   status: Status;
@@ -1528,6 +1615,7 @@ function LiveHud({
   stores: HudStores;
   onToggleRover: () => void;
   onOpenPicker: () => void;
+  onFeedback: () => void;
   onChat: () => void;
   onToggleScores: () => void;
   onNextView: () => void;
@@ -1535,6 +1623,8 @@ function LiveHud({
   news: NewsIndex | null;
   props: WorldProperty[];
   places: Map<string, Placement>;
+  /** In an Arena match room: the fight is all that is on screen. */
+  arena: boolean;
 }) {
   const hud = useStore(stores.hud);
   // Phones: everything that isn't needed every second lives behind one ☰ button.
@@ -1559,7 +1649,7 @@ function LiveHud({
   const killAt = useStore(stores.killAt);
   const muted = useSyncExternalStore(audioStore.subscribe, audioStore.get, audioStore.get);
   const [now, setNow] = useState(() => Date.now());
-  const [snap, setSnap] = useState<Snap>({ players: [], hp: MAX_HP, alive: true });
+  const [snap, setSnap] = useState<Snap>({ players: [], hp: MAX_HP, alive: true, results: false });
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
@@ -1572,14 +1662,15 @@ function LiveHud({
     if (!room || !state) return;
     const t = setInterval(() => {
       const players: Snap["players"] = [];
-      state.players?.forEach((p, id) => players.push({ id, name: p.name, x: p.x, z: p.z, ry: p.ry, kills: p.kills, deaths: p.deaths }));
+      state.players?.forEach((p, id) => players.push({ id, name: p.name, crewTag: p.crewTag, crewColor: p.crewColor, bot: p.bot, alive: p.alive, x: p.x, z: p.z, ry: p.ry, kills: p.kills, deaths: p.deaths }));
       const me = state.players?.get(room.sessionId);
-      setSnap({ players, hp: me?.hp ?? MAX_HP, alive: me?.alive ?? true });
+      setSnap({ players, hp: me?.hp ?? MAX_HP, alive: me?.alive ?? true, results: (state as { phase?: string }).phase === "results" });
     }, 100);
     return () => clearInterval(t);
   }, [room]);
 
-  const recentKills = kills.filter((k) => now - k.at < 6000);
+  // A phone has less room: the last three there, five on a monitor.
+  const recentKills = kills.filter((k) => now - k.at < 6000).slice(touch ? -3 : -5);
   const killer = !snap.alive ? [...kills].reverse().find((k) => room && k.victim === room.sessionId) : undefined;
   const hitShown = now - hitAt < 300;
   const killShown = now - killAt < 700;
@@ -1603,7 +1694,7 @@ function LiveHud({
     {/* crosshair */}
     {room && mode === "walk" && snap.alive && hud.view === "face" && (
       <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center">
-        <div className="rounded-full bg-black/60 px-3 py-1 text-xs text-white">
+        <div className="gh-panel !rounded-full px-3 py-1 text-xs">
           {touch ? (
             <>Face view · drag to look · ☰ Camera to switch</>
           ) : (
@@ -1637,17 +1728,23 @@ function LiveHud({
 
     {/* status + minimap */}
     <div className="pointer-events-none absolute left-2 top-2 z-20 flex flex-col gap-2 sm:left-3 sm:top-3">
-      <div className="max-w-[46vw] rounded-lg bg-black/60 px-2 py-1.5 text-[11px] text-white sm:max-w-none sm:px-3 sm:py-2 sm:text-xs">
-        <div className={`font-bold uppercase tracking-wider ${safe ? "text-emerald-300" : "text-red-400"}`}>
-          {hud.zone} · {safe ? "Safe zone" : "Combat zone"}
+      <div className="gh-panel max-w-[46vw] px-2 py-1.5 text-[11px] sm:max-w-none sm:px-3 sm:py-2 sm:text-xs">
+        <div className={`gh-label ${arena ? "text-amber-300" : safe ? "text-emerald-300" : "text-red-400"}`}>
+          {arena ? "The Arena · Free-for-all" : `${hud.zone} · ${safe ? "Safe zone" : "Combat zone"}`}
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 text-white/80">
           <span className={`inline-block h-2 w-2 rounded-full ${status === "online" ? "bg-emerald-400" : status === "connecting" ? "bg-amber-400" : "bg-red-500"}`} />
-          {status === "online" ? `${online} chimp${online === 1 ? "" : "s"} online${touch ? "" : ` · ${propertyCount} properties`}` : status === "connecting" ? "Connecting…" : "Offline"}
+          {status === "online"
+            ? arena
+              ? `${online} in the ring`
+              : `${online} chimp${online === 1 ? "" : "s"} online${touch ? "" : ` · ${propertyCount} properties`}`
+            : status === "connecting"
+              ? "Connecting…"
+              : "Offline"}
         </div>
-        <div className="mt-0.5 hidden text-[10px] text-white/50 sm:block touchui:hidden!">Test build · nothing here costs or pays anything</div>
+        <div className="mt-0.5 hidden text-[10px] text-white/50 sm:block touchui:hidden!">Beta · free to play</div>
       </div>
-      {room && <Minimap players={snap.players} meId={room.sessionId} places={placeList} />}
+      {room && (arena ? <ArenaRadar players={snap.players} meId={room.sessionId} /> : <Minimap players={snap.players} meId={room.sessionId} places={placeList} />)}
     </div>
 
     {/* character + rover buttons, kill feed */}
@@ -1657,11 +1754,11 @@ function LiveHud({
           <button
             type="button"
             onClick={onOpenPicker}
-            className="flex items-center gap-2 rounded-lg border border-violet-400/60 bg-black/70 p-1 text-xs font-bold text-white hover:bg-black/90 sm:pr-3"
+            className="gh-btn !justify-start !p-1 !text-left !normal-case !tracking-normal sm:!pr-3"
             aria-label={`Character: ${look.name}. Change`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={look.image} alt="" className="h-7 w-7 rounded object-cover" />
+            <img src={look.image} alt="" className="h-8 w-8 rounded-md object-cover" />
             <span className="hidden leading-tight sm:block">
               {look.name}
               <span className="block text-[9px] uppercase tracking-wider" style={{ color: TIER_COLOR[look.tier] }}>
@@ -1670,38 +1767,43 @@ function LiveHud({
             </span>
           </button>
         )}
-        <button
-          type="button"
-          onClick={onToggleRover}
-          disabled={!room}
-          className={`rounded-lg border border-amber-400/60 bg-black/70 px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:bg-black/90 disabled:opacity-40 sm:px-3 ${topBtn}`}
-          aria-label={mode === "walk" ? "Rover" : "Walk"}
-        >
-          {mode === "walk" ? "🚙" : "🚶"}
-          {!touch && <span className="hidden sm:inline">{mode === "walk" ? " Rover (F)" : " Walk (F)"}</span>}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMapOpen(true)}
-          disabled={!room}
-          className={`rounded-lg border border-cyan-400/60 bg-black/70 px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-300 hover:bg-black/90 disabled:opacity-40 sm:px-3 ${topBtn}`}
-          aria-label="Map"
-        >
-          🗺{!touch && <span className="hidden sm:inline"> Map (M)</span>}
-        </button>
+        {!arena && (
+          <>
+            <button
+              type="button"
+              onClick={onToggleRover}
+              disabled={!room}
+              className={`gh-btn gh-gold ${topBtn}`}
+              aria-label={mode === "walk" ? "Rover" : "Walk"}
+            >
+              {mode === "walk" ? <Car className="h-4 w-4" aria-hidden="true" /> : <Footprints className="h-4 w-4" aria-hidden="true" />}
+              {!touch && <span className="hidden sm:inline">{mode === "walk" ? "Rover (F)" : "Walk (F)"}</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapOpen(true)}
+              disabled={!room}
+              className={`gh-btn ${topBtn}`}
+              aria-label="Map"
+            >
+              <MapIcon className="h-4 w-4" aria-hidden="true" />
+              {!touch && <span className="hidden sm:inline">Map (M)</span>}
+            </button>
+          </>
+        )}
         {touch ? (
           <>
-            <button type="button" onClick={onChat} disabled={!room} className={`rounded-lg border border-white/30 bg-black/70 px-2.5 py-1.5 font-bold text-white disabled:opacity-40 ${topBtn}`} aria-label="Chat">
-              💬
+            <button type="button" onClick={onChat} disabled={!room} className={`gh-btn ${topBtn}`} aria-label="Chat">
+              <MessageCircle className="h-5 w-5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
-              className={`rounded-lg border bg-black/70 px-2.5 py-1.5 font-bold text-white ${menuOpen ? "border-amber-300" : "border-white/30"} ${topBtn}`}
+              className={`gh-btn ${menuOpen ? "gh-gold" : ""} ${topBtn}`}
               aria-label="Menu"
               aria-expanded={menuOpen}
             >
-              ☰
+              <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
           </>
         ) : (
@@ -1712,13 +1814,18 @@ function LiveHud({
                 startAudio();
                 setMuted(!muted);
               }}
-              className="rounded-lg border border-white/30 bg-black/70 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-black/90"
+              className="gh-btn"
               aria-label={muted ? "Sound off" : "Sound on"}
               title={muted ? "Sound off (N)" : "Sound on (N)"}
             >
-              {muted ? "🔇" : "🔊"}
+              {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
             </button>
             <QualityButton />
+            <FeedbackButton onClick={onFeedback} />
+            <Link href="/" className="gh-btn" aria-label="Leave Astroworld" title="Leave Astroworld">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden lg:inline">Exit</span>
+            </Link>
           </>
         )}
       </div>
@@ -1726,7 +1833,7 @@ function LiveHud({
         <>
           {/* tap anywhere else to close */}
           <div className="fixed inset-0 -z-10" onPointerDown={() => setMenuOpen(false)} />
-          <div className="max-h-[calc(100dvh-4rem)] w-60 overflow-y-auto overscroll-contain rounded-xl border border-white/20 bg-[#110d22]/95 shadow-2xl backdrop-blur">
+          <div className="gh-panel gh-panel-solid max-h-[calc(100dvh-4rem)] w-60 overflow-y-auto overscroll-contain">
             <button
               type="button"
               className={MENU_ROW}
@@ -1741,7 +1848,7 @@ function LiveHud({
               <span className="text-xs text-white/60">change</span>
             </button>
             <button type="button" className={MENU_ROW} onClick={onNextView}>
-              <span className="w-6 text-center text-base">🎥</span>
+              <Camera className="h-4 w-6" aria-hidden="true" />
               <span className="flex-1">Camera</span>
               <span className="text-xs text-white/60">{VIEW_LABEL[hud.view]}</span>
             </button>
@@ -1753,7 +1860,7 @@ function LiveHud({
                 onToggleScores();
               }}
             >
-              <span className="w-6 text-center text-base">🏆</span>
+              <Trophy className="h-4 w-6" aria-hidden="true" />
               <span className="flex-1">Scoreboard</span>
             </button>
             <button
@@ -1764,7 +1871,7 @@ function LiveHud({
                 setMuted(!muted);
               }}
             >
-              <span className="w-6 text-center text-base">{muted ? "🔇" : "🔊"}</span>
+              {muted ? <VolumeX className="h-4 w-6" aria-hidden="true" /> : <Volume2 className="h-4 w-6" aria-hidden="true" />}
               <span className="flex-1">Sound</span>
               <span className="text-xs text-white/60">{muted ? "off" : "on"}</span>
             </button>
@@ -1778,12 +1885,23 @@ function LiveHud({
                   fullscreen.toggle();
                 }}
               >
-                <span className="w-6 text-center text-base">⛶</span>
+                <Maximize className="h-4 w-6" aria-hidden="true" />
                 <span className="flex-1">{fullscreen.on ? "Leave full screen" : "Full screen"}</span>
               </button>
             )}
+            <button
+              type="button"
+              className={MENU_ROW}
+              onClick={() => {
+                setMenuOpen(false);
+                onFeedback();
+              }}
+            >
+              <MessageSquareText className="h-4 w-6" aria-hidden="true" />
+              <span className="flex-1">Send feedback</span>
+            </button>
             <Link href="/" className={`${MENU_ROW} border-t border-white/10 text-white/70`}>
-              <span className="w-6 text-center text-base">←</span>
+              <ArrowLeft className="h-4 w-6" aria-hidden="true" />
               <span className="flex-1">Leave Astroworld</span>
             </Link>
           </div>
@@ -1791,8 +1909,10 @@ function LiveHud({
       )}
       <div className="pointer-events-none flex flex-col items-end gap-1">
         {recentKills.map((k) => (
-          <div key={`${k.at}-${k.victim}`} className="rounded bg-black/65 px-2 py-0.5 text-xs text-white">
-            <span className="font-semibold text-amber-300">{k.killerName}</span> {k.headshot ? "🎯" : "✦"} <span className="font-semibold text-red-300">{k.victimName}</span>
+          <div key={`${k.at}-${k.victim}`} className="gh-panel flex items-center gap-1.5 !rounded-md px-2 py-0.5 text-xs">
+            <span className="font-semibold text-amber-300">{k.killerName}</span>
+            {k.headshot ? <Crosshair className="h-3.5 w-3.5 text-red-300" aria-label="headshot" /> : <Sparkle className="h-3 w-3 text-white/70" aria-hidden="true" />}
+            <span className="font-semibold text-red-300">{k.victimName}</span>
           </div>
         ))}
       </div>
@@ -1800,27 +1920,34 @@ function LiveHud({
 
     {/* health + ammo */}
     {room && (
-      <div className={`pointer-events-none absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 bottom-3`}>
-        <div className="text-[10px] font-bold uppercase tracking-widest text-white/60">{myStats ? `${myStats.kills} kills · ${myStats.deaths} deaths` : ""}</div>
+      <div className="gh-panel pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2.5 px-2.5 py-1.5 touchui:border-0 touchui:bg-none touchui:p-0 touchui:shadow-none">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={look.image} alt="" className="h-10 w-10 rounded-md object-cover touchui:hidden" style={{ boxShadow: `0 0 0 1.5px ${look.glow}` }} />
+        <div className="flex flex-col gap-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="gh-label max-w-32 truncate touchui:hidden">{look.name}</span>
+          <span className="gh-label text-white/60">{myStats ? `${myStats.kills} kills · ${myStats.deaths} deaths` : ""}</span>
+        </div>
         <div className="flex w-56 gap-1">
           {Array.from({ length: 5 }, (_, i) => {
             const fill = Math.max(0, Math.min(1, snap.hp / (MAX_HP / 5) - i));
             return (
-              <div key={i} className="h-2.5 flex-1 overflow-hidden rounded-sm border border-white/20 bg-black/60">
-                <div className={`h-full transition-all ${snap.hp > 40 ? "bg-emerald-400" : "bg-red-500"}`} style={{ width: `${fill * 100}%` }} />
+              <div key={i} className="h-2.5 flex-1 -skew-x-12 overflow-hidden border border-white/25 bg-black/60">
+                <div className={`h-full transition-all ${snap.hp > 40 ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" : "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]"}`} style={{ width: `${fill * 100}%` }} />
               </div>
             );
           })}
+        </div>
         </div>
       </div>
     )}
     {room && hud.armed && (
       <div className={`pointer-events-none absolute text-white ${touch ? "bottom-12 left-1/2 flex -translate-x-1/2 items-baseline gap-2 [&>div:first-child]:text-xl" : "bottom-4 right-4 text-right"}`}>
-        <div className="text-3xl font-black tabular-nums">
+        <div className="gh-num text-3xl">
           {hud.reloading ? "··" : hud.ammo}
           <span className="text-base text-white/50"> / {MAG_SIZE}</span>
         </div>
-        <div className="text-[10px] font-bold uppercase tracking-widest" style={{ color: look.glow }}>
+        <div className="gh-label" style={{ color: look.glow }}>
           {hud.reloading ? "Reloading…" : hud.ammo === 0 ? (touch ? "Tap Load" : "Press R to reload") : "Astral rifle"}
         </div>
       </div>
@@ -1847,11 +1974,14 @@ function LiveHud({
     {room && <RaceHud />}
 
     {/* story: objective marker + first-visit briefing + chapter tracker */}
-    {room && status === "online" && <ObjectiveMarker />}
-    {room && status === "online" && !picking && <Story onArrive={stores.travel.subscribe} />}
+    {room && status === "online" && !arena && <ObjectiveMarker />}
+    {room && status === "online" && !picking && !arena && <Story onArrive={stores.travel.subscribe} />}
+
+    {/* you got one */}
+    {room && snap.alive && !snap.results && <KillToast kills={kills} meId={room.sessionId} now={now} />}
 
     {/* full world map */}
-    {mapOpen && room && (
+    {mapOpen && room && !arena && (
       <WorldMap
         props={props}
         places={places}
@@ -1867,44 +1997,19 @@ function LiveHud({
     {travel.at > 0 && now - travel.at < 2600 && <FlightOverlay to={travel.to} since={now - travel.at} />}
 
     {/* NPCs: talk prompt + conversation */}
-    {room && mode === "walk" && snap.alive && !picking && <NpcHud context={npcContext} touch={touch} news={news} />}
+    {room && mode === "walk" && snap.alive && !picking && !arena && <NpcHud context={npcContext} touch={touch} news={news} />}
 
     {/* click-to-play (desktop) */}
-    {room && status === "online" && !touch && !hud.locked && !picking && snap.alive && !talking && (
-      <div className="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center">
-        <div className="rounded-xl border border-violet-400/40 bg-black/70 px-4 py-2 text-center text-white backdrop-blur-sm">
-          <div className="text-sm font-bold">Click the world to play</div>
-          <div className="mt-1 grid grid-cols-2 gap-x-6 text-left text-[11px] leading-5 text-white/70">
-            <span>WASD · move</span>
-            <span>Mouse · aim</span>
-            <span>Shift · sprint</span>
-            <span>Left click · fire</span>
-            <span>Space · jump</span>
-            <span>Right click · aim down sights</span>
-            <span>C · crouch</span>
-            <span>R · reload</span>
-            <span>F · rover</span>
-            <span>E · talk / use</span>
-            <span>V · camera (1st person, face)</span>
-            <span>M · world map</span>
-            <span>N · sound on/off</span>
-            <span>Tab · scoreboard</span>
-            <span>Enter · chat</span>
-            <span>Esc · free the mouse</span>
-          </div>
-          <div className="mt-1 text-[10px] text-emerald-300/80">Weapons are holstered inside the Core. Head out to a district to fight.</div>
-        </div>
-      </div>
-    )}
+    {room && status === "online" && !touch && !hud.locked && !picking && snap.alive && !talking && !isWatching() && !snap.results && <ControlsCard arena={arena} />}
 
     {/* scoreboard */}
     {scores && (
       <div
         onClick={touch ? onToggleScores : undefined}
-        className={`absolute left-1/2 top-16 z-30 max-h-[calc(100%-5rem)] w-80 max-w-[calc(100%-1rem)] -translate-x-1/2 overflow-y-auto rounded-xl border border-violet-400/40 bg-black/85 p-3 text-sm text-white ${touch ? "" : "pointer-events-none"}`}
+        className={`absolute left-1/2 top-16 z-30 max-h-[calc(100%-5rem)] w-80 max-w-[calc(100%-1rem)] -translate-x-1/2 overflow-y-auto gh-panel gh-panel-solid p-3 text-sm ${touch ? "" : "pointer-events-none"}`}
       >
         {touch && <div className="mb-2 text-center text-[10px] uppercase tracking-widest text-white/40">Tap to close</div>}
-        <div className="mb-2 flex justify-between text-[10px] font-bold uppercase tracking-widest text-white/50">
+        <div className="gh-label mb-2 flex justify-between text-white/50">
           <span>Chimp</span>
           <span>K / D</span>
         </div>
@@ -1912,7 +2017,11 @@ function LiveHud({
           .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
           .map((p) => (
             <div key={p.id} className={`flex justify-between py-0.5 ${room && p.id === room.sessionId ? "text-amber-300" : ""}`}>
-              <span className="truncate">{p.name}</span>
+              <span className="truncate">
+                <CrewTag tag={p.crewTag} color={p.crewColor} />
+                {p.name}
+                <BotTag bot={p.bot} />
+              </span>
               <span className="tabular-nums">
                 {p.kills} / {p.deaths}
               </span>
@@ -1925,14 +2034,14 @@ function LiveHud({
     {room && !snap.alive && (
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-red-950/40">
         <div className="text-center text-white">
-          <div className="text-3xl font-black uppercase tracking-widest text-red-400">Eliminated</div>
+          <div className="gh-title text-4xl tracking-widest text-red-400 drop-shadow-[0_0_14px_rgba(239,68,68,0.7)]">Eliminated</div>
           {killer && (
             <div className="mt-1 text-sm">
               by {killer.killerName}
               {killer.headshot ? " · headshot" : ""}
             </div>
           )}
-          <div className="mt-2 text-xs text-white/60">Respawning in the Core… (test build: nothing was lost)</div>
+          <div className="mt-2 text-xs text-white/60">{arena ? "Back in the ring in a moment…" : "Respawning in the Core…"}</div>
         </div>
       </div>
     )}
@@ -1949,19 +2058,69 @@ function TouchLayer({ input, hudStore, rover, onToggleRover }: { input: React.Re
 /* ============================== the page ============================== */
 
 interface Snap {
-  players: { id: string; name: string; x: number; z: number; ry: number; kills: number; deaths: number }[];
+  players: { id: string; name: string; crewTag?: string; crewColor?: string; bot?: boolean; alive?: boolean; x: number; z: number; ry: number; kills: number; deaths: number }[];
   hp: number;
   alive: boolean;
+  /** An Arena match has just ended and its results are on screen. */
+  results: boolean;
 }
 
 export function HubScene({ playerName, loggedIn }: { playerName?: string; loggedIn: boolean }) {
   const [skin, setSkin] = useState(loadSkin);
-  const { status, room, ids, error, chat, stores, respawnSeq, getRespawn, retry, setJoinSkin } = useHubRoom(playerName, skin);
+  // The open world, or an Arena match room (fighting or watching).
+  const [venue, setVenue] = useState<Venue>(OPEN_WORLD);
+  const [matchNote, setMatchNote] = useState("");
+  const arenaFailed = useCallback((why: string) => {
+    setMatchNote(`Couldn't join a match (${why}). You're back in the open world.`);
+    setVenue({ where: "hub", spectate: false, back: true });
+  }, []);
+  // The front door stays up until the player picks Fight or Explore.
+  const [door, setDoor] = useState(true);
+  const { status, room, ids, error, chat, stores, respawnSeq, getRespawn, retry, setJoinSkin } = useHubRoom(playerName, loggedIn, skin, venue, arenaFailed, !door);
+  useEffect(() => {
+    matchRoom.set(venue);
+    return () => matchRoom.set(OPEN_WORLD);
+  }, [venue]);
+  useEffect(() => {
+    if (!matchNote) return;
+    const t = setTimeout(() => setMatchNote(""), 6000);
+    return () => clearTimeout(t);
+  }, [matchNote]);
+  const goTo = useCallback(
+    (next: Venue) => {
+      document.exitPointerLock?.();
+      setMatchNote("");
+      setVenue(next);
+      retry(); // drop the old room's players from the screen while the new room connects
+    },
+    [retry],
+  );
+  const fightInArena = useCallback(() => goTo({ where: "arena", spectate: false, back: false }), [goTo]);
+  const watchArena = useCallback(() => goTo({ where: "arena", spectate: true, back: false }), [goTo]);
+  const leaveArena = useCallback(() => goTo({ where: "hub", spectate: false, back: true }), [goTo]);
+  // Dev QA only: scripts/astroworld-snapshot.mjs enters and leaves a match without walking to the Arena.
+  useEffect(() => {
+    if (QA_HOOKS) Object.assign(window, { __awFight: fightInArena, __awWatch: watchArena, __awLeave: leaveArena });
+  }, [fightInArena, watchArena, leaveArena]);
   const [draft, setDraft] = useState("");
   const touch = useTouchMode();
   const rootRef = useRef<HTMLDivElement>(null);
-  usePhoneScreen(touch, rootRef);
+  // The game owns the whole window on every device: no page scrolling behind it, screen kept awake.
+  usePhoneScreen(true, rootRef);
   const fullscreen = useFullscreen(rootRef);
+  const muted = useSyncExternalStore(audioStore.subscribe, audioStore.get, audioStore.get);
+  const enter = useCallback(
+    (fight: boolean) => {
+      startAudio();
+      // Phones: take the whole screen while we have the tap (browsers only allow it from one).
+      if (touch && fullscreen.can && !fullscreen.on) fullscreen.toggle();
+      if (fight) setVenue({ where: "arena", spectate: false, back: false });
+      setDoor(false);
+    },
+    [touch, fullscreen],
+  );
+  const enterFight = useCallback(() => enter(true), [enter]);
+  const enterWorld = useCallback(() => enter(false), [enter]);
   // Phones held upright: a one-time nudge that sideways shows more of the world.
   const [turnHint, setTurnHint] = useState(() => window.matchMedia("(orientation: portrait)").matches);
   useEffect(() => {
@@ -1976,6 +2135,9 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
     };
   }, [turnHint]);
   const [picking, setPicking] = useState(false);
+  const [feedback, setFeedback] = useState(false);
+  const openFeedback = useCallback(() => setFeedback(true), []);
+  const closeFeedback = useCallback(() => setFeedback(false), []);
   const [owned, setOwned] = useState<Set<string>>(new Set());
   const [props, setProps] = useState<WorldProperty[]>([]);
   const [scores, setScores] = useState(false);
@@ -2029,6 +2191,11 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
     };
   }, []);
 
+  // The player's Arena career: from their account when signed in, else from this device.
+  useEffect(() => {
+    void openCareer(loggedIn);
+  }, [loggedIn]);
+
   // Which designs does this wallet actually hold?
   useEffect(() => {
     if (!loggedIn) return;
@@ -2069,20 +2236,22 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       ...arenaCovers(),
       ...landmarkCovers(),
       ...exchangeColliders(),
+      // In a match room: the cover on the arena floor and the shut gates.
+      ...(venue.where === "arena" ? arenaMatchCovers() : []),
       ...props.flatMap((p) => {
         const at = places.get(p.id);
         return at && !hasInterior(p.id) ? [buildingCover(at, p.type)] : [];
       }),
     ],
-    [props, places],
+    [props, places, venue.where],
   );
 
   const toggleMode = useCallback(() => {
-    if (!room) return;
+    if (!room || venue.where === "arena") return; // no rovers in a match
     const next: HubMode = myMode === "walk" ? "rover" : "walk";
     room.send("mode", { mode: next });
     setModeFor({ session: room.sessionId, mode: next });
-  }, [room, myMode]);
+  }, [room, myMode, venue.where]);
 
   const openPicker = useCallback(() => {
     document.exitPointerLock?.();
@@ -2103,7 +2272,9 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   // Enter/T = chat, Tab = scores.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (document.activeElement === chatInput.current) return;
+      const a = document.activeElement;
+      // Typing somewhere (chat, the feedback form): those keys are text, not commands.
+      if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) return;
       if (e.key === "Enter" || e.key === "t" || e.key === "T") {
         e.preventDefault();
         document.exitPointerLock?.();
@@ -2163,11 +2334,9 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
     <div
       ref={rootRef}
       data-touch={touch}
-      // Phones and tablets: the game takes the whole screen (over the site header);
-      // ☰ → Leave Astroworld goes back. Desktop: a panel inside the page.
-      className={`aw-root select-none overflow-hidden bg-[#07051a] ${
-        touch ? "fixed inset-0 z-[1000] touch-none" : "relative h-[calc(100dvh-140px)] min-h-[480px] w-full rounded-xl border border-violet-500/30"
-      }`}
+      // The game takes the whole window on every device (over the site header);
+      // Exit (desktop) or ☰ → Leave Astroworld (phones) goes back to the site.
+      className={`aw-root fixed inset-0 z-[1000] select-none overflow-hidden bg-[#07051a] ${touch ? "touch-none" : ""}`}
     >
       <World3D
         room={room}
@@ -2185,8 +2354,18 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         onToggleRover={toggleMode}
         respawnSeq={respawnSeq}
         getRespawn={getRespawn}
+        arenaMatch={venue.where === "arena"}
+        door={door}
       />
 
+      {!door && <ArenaMatchHud room={status === "online" ? room : null} venue={venue} touch={touch} onFight={fightInArena} onWatch={watchArena} onLeave={leaveArena} />}
+      {matchNote && (
+        <div className="pointer-events-none absolute inset-x-0 top-36 z-20 flex justify-center px-2">
+          <div className="rounded-lg border border-red-400/60 bg-black/80 px-4 py-2 text-center text-xs text-white">{matchNote}</div>
+        </div>
+      )}
+
+      {!door && (
       <LiveHud
         room={room}
         status={status}
@@ -2201,6 +2380,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         stores={stores}
         onToggleRover={toggleMode}
         onOpenPicker={openPicker}
+        onFeedback={openFeedback}
         onChat={openChat}
         onToggleScores={toggleScores}
         onNextView={nextView}
@@ -2208,7 +2388,9 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         news={news}
         props={props}
         places={places}
+        arena={venue.where === "arena"}
       />
+      )}
 
       {/* chat: on phones the log sits beside the minimap and the box opens at the top (the keyboard covers the bottom) */}
       <div
@@ -2219,6 +2401,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         <div className={`pointer-events-none flex flex-col justify-end overflow-hidden text-xs ${touch ? "max-h-16" : "max-h-36"}`}>
           {chat.slice(touch ? -3 : -7).map((line) => (
             <div key={line.id} className="mb-0.5 w-fit max-w-full rounded bg-black/55 px-2 py-0.5 text-white">
+              <CrewTag tag={line.crewTag} color={line.crewColor} />
               <span className="font-semibold" style={{ color: line.color }}>
                 {line.name}:
               </span>{" "}
@@ -2226,7 +2409,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
             </div>
           ))}
         </div>
-        {!touch && (
+        {!touch && !door && (
           <form onSubmit={sendChat} className="pointer-events-auto">
             <input
               ref={chatInput}
@@ -2238,7 +2421,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
               maxLength={CHAT_MAX_LENGTH}
               disabled={!room}
               placeholder={!room ? "Chat offline" : "Chat (Enter or T)"}
-              className="w-full rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-violet-400 focus:outline-none"
+              className="w-full rounded-lg border border-violet-400/40 bg-[#0c0720]/85 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:border-violet-400 focus:outline-none"
             />
           </form>
         )}
@@ -2271,19 +2454,43 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       )}
       {touch && turnHint && room && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[45%] z-20 hidden justify-center portrait:flex">
-          <div className="rounded-full bg-black/70 px-3 py-1.5 text-xs text-white">↻ Turn your phone sideways for a wider view</div>
+          <div className="gh-panel !rounded-full px-3 py-1.5 text-xs">↻ Turn your phone sideways for a wider view</div>
         </div>
       )}
 
+      {door && (
+        <FrontDoor
+          look={look}
+          handle={playerName}
+          touch={touch}
+          muted={muted}
+          onToggleSound={() => {
+            startAudio();
+            setMuted(!muted);
+          }}
+          onFight={enterFight}
+          onExplore={enterWorld}
+          onPickChimp={openPicker}
+          onFeedback={openFeedback}
+          paused={picking || feedback}
+        />
+      )}
+
       {picking && <CharacterPicker current={skin} owned={owned} onPick={pickSkin} onClose={() => setPicking(false)} />}
+      {feedback && (
+        <FeedbackForm
+          context={{ where: door ? "door" : venue.where === "arena" ? "arena" : "world", touch, quality: quality().tier, online: status === "online" }}
+          onClose={closeFeedback}
+        />
+      )}
 
       {/* joining: one calm screen instead of a half-built world with dead controls */}
-      {status === "connecting" && !room && (
+      {!door && status === "connecting" && !room && (
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#07051a]/90 text-white backdrop-blur-sm">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-violet-400/30 border-t-violet-300" />
           <div className="text-center">
-            <div className="text-sm font-black uppercase tracking-[0.3em] text-violet-200">Astroworld</div>
-            <div className="mt-1 text-xs text-white/60">Landing in the Core…</div>
+            <div className="gh-title text-2xl tracking-[0.25em] text-violet-100 drop-shadow-[0_0_16px_rgba(181,123,255,0.8)]">Astroworld</div>
+            <div className="mt-1 text-xs text-white/60">{venue.where === "arena" ? "Walking out into the Arena…" : "Landing in the Core…"}</div>
           </div>
         </div>
       )}
@@ -2291,15 +2498,15 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       {/* connection problems */}
       {status === "offline" && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 p-4">
-          <div className="max-w-sm rounded-xl border border-violet-500/40 bg-[#110d22] p-5 text-center text-sm text-white">
-            <div className="text-base font-bold">Astroworld is offline</div>
+          <div className="gh-panel gh-panel-solid max-w-sm p-5 text-center text-sm">
+            <div className="gh-title text-lg">Astroworld is offline</div>
             <p className="mt-2 text-white/70">{error}</p>
             {process.env.NODE_ENV !== "production" && (
               <p className="mt-2 text-xs text-white/50">
                 Dev tip: start the game server with <code className="text-amber-300">npm run server:dev</code>
               </p>
             )}
-            <button type="button" onClick={retry} className="mt-4 rounded-lg bg-violet-600 px-4 py-2 font-semibold hover:bg-violet-500">
+            <button type="button" onClick={retry} className="gh-btn gh-gold mt-4">
               Try again
             </button>
           </div>

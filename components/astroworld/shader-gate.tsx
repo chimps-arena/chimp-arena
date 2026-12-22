@@ -25,11 +25,10 @@
  * Browsers without the extension report "ready" at once, so nothing changes there.
  *
  * On Low graphics it also swaps heavy PBR materials for light ones as things
- * arrive (low-materials.ts): fewer, smaller shaders to compile at all. And it
- * switches off the decorative point lights there: the Core has 21 of them, and
- * every lit pixel of every object is shaded against every one. Signs, screens
- * and neon are self-lit, so the place still glows; what goes is the coloured
- * spill on nearby walls. Lights marked userData.keepLight stay (muzzle flash).
+ * arrive (low-materials.ts): fewer, smaller shaders to compile at all.
+ *
+ * Decorative point lights are handed to the light budget as they arrive
+ * (light-budget.tsx): only the few nearest are really lit, none on Low.
  *
  * With bloom on, the world is drawn into an off-screen buffer, which needs
  * differently built shaders than the canvas does - so the programs are
@@ -40,6 +39,7 @@ import { useEffect, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { bloomRenderTarget } from "./bloom";
+import { noteLight } from "./light-budget";
 import { applyTier, syncLowMaterials } from "./low-materials";
 import { quality } from "./quality";
 
@@ -90,18 +90,6 @@ function inScene(o: THREE.Object3D, scene: THREE.Scene): boolean {
   return false;
 }
 
-/** Point lights switched off for Low graphics, so High can switch them back on. */
-const dimmed = new Set<THREE.Object3D>();
-
-/** Low graphics: decorative point lights off (see the note at the top). */
-function applyLightTier(o: THREE.Object3D, low: boolean) {
-  if (!(o as THREE.PointLight).isPointLight || o.userData.keepLight) return;
-  if (low && o.visible) {
-    o.visible = false;
-    dimmed.add(o);
-  } else if (!low && dimmed.delete(o)) o.visible = true;
-}
-
 function isDrawable(o: THREE.Object3D): o is Drawable {
   const d = o as { isMesh?: boolean; isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
   return !!(d.isMesh || d.isPoints || d.isLine || d.isSprite);
@@ -145,7 +133,7 @@ function gateStep(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
     for (const root of added.splice(0)) {
       if (!inScene(root, scene)) continue; // not ours, or not attached yet (its attach is caught too)
       root.traverse((o) => {
-        applyLightTier(o, low);
+        noteLight(o);
         if (!isDrawable(o) || g.seen.has(o)) return;
         applyTier(o, low);
         g.seen.add(o);
@@ -158,7 +146,7 @@ function gateStep(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
     // The safety net, and (on Low graphics) anything whose materials were
     // just swapped for the lighter ones (see low-materials.ts).
     scene.traverse((o) => {
-      applyLightTier(o, low);
+      noteLight(o);
       if (!isDrawable(o)) return;
       const swapped = applyTier(o, low);
       if (g.seen.has(o) && !swapped) return;

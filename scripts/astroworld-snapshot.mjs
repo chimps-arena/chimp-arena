@@ -96,6 +96,13 @@ if (process.env.ASTRO_SNAP_PHONE) {
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
   });
 }
+// ASTRO_SNAP_SCREEN=1536x864@1.25: a real laptop screen (CSS size @ Windows scaling). The default
+// 1400x820 at 1x has far fewer pixels than a full-screen window, so it flatters integrated graphics.
+if (process.env.ASTRO_SNAP_SCREEN) {
+  const m = /^(\d+)x(\d+)(?:@([\d.]+))?$/.exec(process.env.ASTRO_SNAP_SCREEN);
+  if (!m) throw new Error("ASTRO_SNAP_SCREEN must look like 1536x864@1.25");
+  await send("Emulation.setDeviceMetricsOverride", { width: Number(m[1]), height: Number(m[2]), deviceScaleFactor: Number(m[3] ?? 1), mobile: false });
+}
 if (process.env.ASTRO_SNAP_BLOCK) {
   await send("Network.enable");
   await send("Network.setBlockedURLs", { urls: process.env.ASTRO_SNAP_BLOCK.split(",") });

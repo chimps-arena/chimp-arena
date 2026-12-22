@@ -60,7 +60,7 @@ function StarportPad({ port }: { port: Starport }) {
       </group>
       <pointLight position={[0, 8, 0]} color="#22d3ee" intensity={30} distance={22} />
       <Html position={[0, 9.5, 0]} center distanceFactor={18} style={{ pointerEvents: "none" }}>
-        <div className="whitespace-nowrap rounded border border-cyan-400/70 bg-black/75 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+        <div className="whitespace-nowrap rounded border border-violet-400/70 bg-black/75 px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wider text-violet-300">
           Starport · {port.name}
           <div className="text-[9px] font-normal normal-case text-white/70">{touch ? "Walk up to the ship and tap Board" : "Press E by the ship to fly anywhere"}</div>
         </div>
@@ -96,13 +96,13 @@ export function TravelPanel({ portKey, onTravel }: { portKey: string; onTravel: 
   const destinations = STARPORTS.filter((p) => p.id !== here);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-20 top-3 z-30 flex items-end justify-center px-3 touchui:bottom-3">
-      <div className="pointer-events-auto max-h-full w-full max-w-md overflow-y-auto rounded-xl border border-cyan-400/50 bg-black/85 p-4 text-white shadow-2xl backdrop-blur touchui:p-3">
+      <div className="pointer-events-auto max-h-full w-full max-w-md overflow-y-auto gh-panel gh-panel-solid p-4 touchui:p-3">
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="text-lg font-bold">Board {spec?.title ?? "the ship"}</div>
-            <div className="text-[11px] uppercase tracking-wider text-cyan-300">{spec?.role ?? "Starport"}</div>
+            <div className="text-[11px] uppercase tracking-wider text-violet-300">{spec?.role ?? "Starport"}</div>
           </div>
-          <button type="button" onClick={endTalk} className="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20">
+          <button type="button" onClick={endTalk} className="gh-btn">
             Close <span className="text-white/50 touchui:hidden">(Esc)</span>
           </button>
         </div>
@@ -113,7 +113,7 @@ export function TravelPanel({ portKey, onTravel }: { portKey: string; onTravel: 
               key={d.id}
               type="button"
               onClick={() => onTravel(d.id)}
-              className="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-left text-sm font-semibold hover:bg-cyan-400/25"
+              className="rounded-lg border border-violet-400/40 bg-violet-400/10 px-3 py-2 text-left text-sm font-semibold hover:bg-violet-400/25"
             >
               Fly to {d.name}
               <span className="ml-2 text-xs font-normal text-white/50">{d.id === "core" ? "safe zone" : "combat zone"}</span>
@@ -137,7 +137,7 @@ export function FlightOverlay({ to, since }: { to: string; since: number }) {
       style={{ opacity, background: "radial-gradient(ellipse at center, #2a1458 0%, #0a0618 70%)" }}
     >
       <div className="text-center text-white">
-        <div className="text-xs uppercase tracking-[0.4em] text-cyan-300">In flight</div>
+        <div className="text-xs uppercase tracking-[0.4em] text-violet-300">In flight</div>
         <div className="mt-2 text-3xl font-black">Flying to {to}…</div>
       </div>
     </div>

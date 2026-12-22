@@ -576,11 +576,11 @@ export function NpcHud({ context, touch, news }: { context: NpcContext; touch: b
   return (
     <div className="absolute inset-x-0 top-[36%] z-30 flex justify-center">
       {touch ? (
-        <button type="button" onClick={() => toggleTalk()} className="rounded-full border-2 border-amber-400 bg-black/80 px-5 py-3 text-base font-bold text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.45)] active:scale-95">
+        <button type="button" onClick={() => toggleTalk()} className="gh-btn gh-cta rounded-full! px-5! py-3! text-base! active:scale-95">
           {verb} {name}
         </button>
       ) : (
-        <div className="pointer-events-none rounded-full border border-amber-400/60 bg-black/70 px-4 py-1.5 text-sm text-white">
+        <div className="pointer-events-none gh-panel gh-edge-gold rounded-full! px-4 py-1.5 text-sm">
           <kbd className="mr-2 rounded bg-amber-400 px-1.5 py-0.5 text-xs font-black text-black">E</kbd>
           {verb} <b className="text-amber-300">{name}</b>
         </div>
@@ -625,7 +625,7 @@ function Conversation({ npcKey, context }: { npcKey: string; context: NpcContext
   const asked = askedQ ? (script.topics.find((t) => t.q === askedQ) ?? null) : null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-20 top-3 z-30 flex items-end justify-center px-3 touchui:bottom-3">
-      <div className="pointer-events-auto max-h-full w-full max-w-xl overflow-y-auto rounded-xl border border-amber-400/50 bg-black/85 p-4 text-white shadow-2xl backdrop-blur touchui:p-3">
+      <div className="pointer-events-auto max-h-full w-full max-w-xl overflow-y-auto gh-panel gh-panel-solid gh-edge-gold p-4 touchui:p-3">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={look.image} alt="" className="h-14 w-14 rounded-lg border border-white/20 object-cover" />
@@ -633,7 +633,7 @@ function Conversation({ npcKey, context }: { npcKey: string; context: NpcContext
             <div className="truncate text-lg font-bold">{look.name}</div>
             <div className="text-[11px] uppercase tracking-wider text-amber-300">{spec?.role ?? "NPC"}</div>
           </div>
-          <button type="button" onClick={endTalk} className="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20" aria-label="Close">
+          <button type="button" onClick={endTalk} className="gh-btn" aria-label="Close">
             Close <span className="text-white/50 touchui:hidden">(Esc)</span>
           </button>
         </div>
@@ -653,7 +653,7 @@ function Conversation({ npcKey, context }: { npcKey: string; context: NpcContext
               key={t.q}
               type="button"
               onClick={() => ask(t)}
-              className={`rounded-lg border px-3 py-1.5 text-left text-sm touchui:py-2.5 ${askedQ === t.q ? "border-amber-400 bg-amber-400/15" : "border-white/15 hover:bg-white/10"}`}
+              className={`rounded-lg border px-3 py-1.5 text-left text-sm touchui:py-2.5 ${askedQ === t.q ? "border-amber-400 bg-amber-400/15" : "border-violet-400/30 hover:border-violet-400 hover:bg-violet-400/10"}`}
             >
               <span className="mr-1.5 text-white/40 touchui:hidden">{i + 1}.</span>
               {t.q}

@@ -88,10 +88,10 @@ export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }
     const card = INTRO[slide];
     const last = slide === INTRO.length - 1;
     return (
-      <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur">
+      <div className="absolute inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#1c1140f2,#07051af7)] p-4">
         <div className="w-full max-w-lg text-center text-white">
           <div className="text-[11px] uppercase tracking-[0.4em] text-fuchsia-300">Astroworld · Chapter 1 · Arrival</div>
-          <div className="mt-4 text-3xl font-black">{card.title}</div>
+          <div className="gh-title mt-4 text-4xl italic">{card.title}</div>
           <p className="mt-3 text-base leading-relaxed text-white/80">{card.text}</p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <button type="button" onClick={finishIntro} className="rounded px-3 py-1.5 text-sm text-white/50 hover:text-white">
@@ -100,7 +100,7 @@ export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }
             <button
               type="button"
               onClick={() => (last ? finishIntro() : setSlide(slide + 1))}
-              className="rounded-lg bg-amber-400 px-5 py-2 text-sm font-bold text-black hover:bg-amber-300"
+              className="gh-btn gh-cta px-6! py-2.5! text-sm!"
             >
               {last ? "Start" : "Next"}
             </button>
@@ -124,7 +124,7 @@ export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }
   const finished = doneCount === steps.length;
   const nextStep = steps.find((st) => !isDone(s, st.id));
   return (
-    <div className="pointer-events-auto absolute right-2 top-14 z-20 w-[48vw] rounded-lg sm:right-3 sm:top-28 sm:w-72 touchui:top-14! touchui:right-2! touchui:max-h-[calc(100%-4rem)] touchui:overflow-y-auto touchui:overflow-x-hidden touchui:landscape:w-60! border border-fuchsia-400/40 bg-black/70 text-white backdrop-blur-sm">
+    <div className="pointer-events-auto absolute right-2 top-14 z-20 w-[48vw] rounded-lg sm:right-3 sm:top-28 sm:w-72 touchui:top-14! touchui:right-2! touchui:max-h-[calc(100%-4rem)] touchui:overflow-y-auto touchui:overflow-x-hidden touchui:landscape:w-60! gh-panel">
       <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left">
         <span className="min-w-0">
           <span className="block text-[10px] uppercase tracking-wider text-fuchsia-300">{title}</span>

@@ -8,7 +8,7 @@
  * the choice is kept in localStorage. Auto starts from what the device looks
  * like (touch screen, little memory, few cores, a known-weak GPU) and also
  * drops to low by itself if the frame rate stays poor (see FrameGuard in
- * hub-scene). `?quality=low|high` in the URL overrides everything (testing).
+ * hub-scene), which it remembers for a day. `?quality=low|high` in the URL overrides everything (testing).
  *
  * Low means: render at (at most) 1 device pixel, no antialiasing, no glow,
  * nearer fog, full lot detail only close by, lots hidden sooner, and hero
@@ -58,6 +58,31 @@ const LOW: QualitySettings = {
 };
 
 const KEY = "astroworld:quality:v1";
+/**
+ * When Auto last stepped down because High ran poorly here. Kept for a day, so
+ * the next visits start smooth instead of lagging for 30 s and stepping down
+ * again; after that High gets another chance (plugged in, cooler, new driver).
+ */
+const DROPPED_KEY = "astroworld:quality:auto-dropped";
+const DROPPED_FOR_MS = 24 * 60 * 60 * 1000;
+
+function readDropped(): boolean {
+  try {
+    const at = Number(localStorage.getItem(DROPPED_KEY));
+    return at > 0 && Date.now() - at < DROPPED_FOR_MS;
+  } catch {
+    return false;
+  }
+}
+
+function writeDropped(on: boolean) {
+  try {
+    if (on) localStorage.setItem(DROPPED_KEY, String(Date.now()));
+    else localStorage.removeItem(DROPPED_KEY);
+  } catch {
+    /* storage blocked: this visit only */
+  }
+}
 
 /** Integrated or mobile GPUs that can't carry the full world at a good frame rate. */
 const WEAK_GPU = /Intel\(R\) HD Graphics|Intel\(R\) HD|HD Graphics [2-6]\d{2,3}|Mali-[GT]?\d|Adreno \(TM\) [3-6]\d\d|PowerVR|SwiftShader|llvmpipe|Software/i;
@@ -124,7 +149,8 @@ function get(): QualityState {
   if (!state) {
     const choice = readChoice();
     const autoReason = detectLow();
-    state = { choice, autoReason, autoDropped: false, settings: resolve(choice, autoReason, false) };
+    const autoDropped = readDropped();
+    state = { choice, autoReason, autoDropped, settings: resolve(choice, autoReason, autoDropped) };
   }
   return state;
 }
@@ -152,6 +178,8 @@ export function setQualityChoice(choice: QualityChoice) {
   } catch {
     /* storage blocked: still applies for this visit */
   }
+  // Picking anything by hand also forgets an earlier automatic step-down.
+  writeDropped(false);
   set({ ...get(), choice, autoDropped: false });
 }
 
@@ -159,6 +187,7 @@ export function setQualityChoice(choice: QualityChoice) {
 export function autoDropToLow(): boolean {
   const s = get();
   if (s.choice !== "auto" || s.settings.tier === "low") return false;
+  writeDropped(true);
   set({ ...s, autoDropped: true });
   return true;
 }

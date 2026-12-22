@@ -39,12 +39,15 @@ export function bloomRenderTarget(): THREE.WebGLRenderTarget | null {
   return liveComposer ? liveComposer.readBuffer : null;
 }
 
+/** Whether this device gets the glow at all (when graphics are on High). Not phones; `?bloom=0` turns it off. */
+export function bloomAllowed(): boolean {
+  return typeof window !== "undefined" && !window.matchMedia("(pointer: coarse)").matches && new URLSearchParams(window.location.search).get("bloom") !== "0";
+}
+
 export function GameBloom() {
   // ?bloom=0 turns it off (for speed comparisons). Low graphics (phones, weak
   // GPUs: see quality.ts) skips it too, and it follows a High/Low switch live.
-  const [allowed] = useState(
-    () => typeof window !== "undefined" && !window.matchMedia("(pointer: coarse)").matches && new URLSearchParams(window.location.search).get("bloom") !== "0",
-  );
+  const [allowed] = useState(bloomAllowed);
   const q = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer);
   return allowed && q.settings.bloom ? <Bloom /> : null;
 }

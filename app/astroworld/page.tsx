@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { AstroworldClient } from "./astroworld-client";
 
 export const metadata: Metadata = {
-  title: "Astroworld Core (test)",
-  description: "Live multiplayer test of the Astroworld Core safe zone.",
+  title: "Astroworld (beta)",
+  description: "Fight in the Arena and explore Astroworld: the live multiplayer game of the Astrochimpz.",
   robots: { index: false, follow: false },
 };
 

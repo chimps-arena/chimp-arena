@@ -89,7 +89,7 @@ export function PropertyPanel({ property: p }: { property: WorldProperty }) {
   const landmark = p.id.startsWith("landmark-");
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-16 top-3 z-30 flex items-end justify-center px-3 touchui:bottom-3">
-      <div className="pointer-events-auto flex max-h-full w-full max-w-2xl gap-4 overflow-y-auto rounded-xl border border-amber-400/50 bg-black/85 p-4 text-white shadow-2xl backdrop-blur touchui:p-3">
+      <div className="pointer-events-auto flex max-h-full w-full max-w-2xl gap-4 overflow-y-auto gh-panel gh-panel-solid gh-edge-gold p-4 touchui:p-3">
         {p.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={p.image} alt="" className="hidden h-44 w-44 shrink-0 rounded-lg border border-white/15 object-cover sm:block touchui:h-28 touchui:w-28" />
@@ -102,7 +102,7 @@ export function PropertyPanel({ property: p }: { property: WorldProperty }) {
                 {typeLabel(p.type)} · {p.zone}
               </div>
             </div>
-            <button type="button" onClick={endTalk} className="shrink-0 rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20">
+            <button type="button" onClick={endTalk} className="shrink-0 gh-btn">
               Close <span className="text-white/50 touchui:hidden">(Esc)</span>
             </button>
           </div>

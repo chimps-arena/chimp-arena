@@ -282,7 +282,7 @@ export function WorldMap({
             )}
           </svg>
           {hover && (
-            <div className="pointer-events-none absolute left-2 top-2 rounded-lg border border-white/20 bg-black/85 px-3 py-2 text-white">
+            <div className="pointer-events-none absolute left-2 top-2 gh-panel px-3 py-2">
               <div className="font-bold">{hover.name}</div>
               <div className="text-[11px] uppercase tracking-wider text-white/60">
                 {hover.type.replace(/_/g, " ")} · {hover.zone}

@@ -273,7 +273,7 @@ export function RaceHud() {
     return (
       <div className={box}>
         <div className={card}>
-          <div className="text-[10px] uppercase tracking-[0.3em] text-cyan-300">Grand Prix</div>
+          <div className="text-[10px] uppercase tracking-[0.3em] text-violet-300">Grand Prix</div>
           <div className="text-5xl font-black tabular-nums text-amber-300">{n}</div>
         </div>
       </div>
@@ -284,7 +284,7 @@ export function RaceHud() {
     return (
       <div className={box}>
         <div className={card}>
-          <div className="text-[10px] uppercase tracking-[0.3em] text-cyan-300">Grand Prix</div>
+          <div className="text-[10px] uppercase tracking-[0.3em] text-violet-300">Grand Prix</div>
           <div className="text-3xl font-black tabular-nums">{lapTime(now - r.at)}</div>
           <div className="text-[11px] text-white/70">
             {r.next < CHECKPOINTS.length ? `Gate ${r.next + 1}/${CHECKPOINTS.length}: ${gate.name}` : "Home to the finish line"} · gold {lapTime(RACE_GOLD_MS)}
