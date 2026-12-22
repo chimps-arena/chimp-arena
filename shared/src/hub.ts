@@ -192,6 +192,9 @@ export interface HubChatBroadcast {
   from: string;
   name: string;
   color: string;
+  /** Sender's crew tag and colour ("" when they have no crew). */
+  crewTag?: string;
+  crewColor?: string;
   text: string;
   at: number;
 }
@@ -199,4 +202,8 @@ export interface HubChatBroadcast {
 export interface HubJoinOptions {
   name?: string;
   skin?: string;
+  /** Coming back from an Arena match: arrive at the Arena's landing pad. */
+  at?: "arena";
+  /** The signed-in player's pass from the site (see crews.ts). Without one: a visitor, no crew. */
+  pass?: string;
 }
