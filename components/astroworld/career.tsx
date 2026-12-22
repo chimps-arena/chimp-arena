@@ -125,8 +125,13 @@ export async function openCareer(loggedIn: boolean): Promise<void> {
   else set({ career: deviceCareer(), source: "device", guest: false, ready: true });
 }
 
-/** How long after a match the site's copy is read back: once the report has surely arrived, and once more in case it was slow. */
-const READ_BACK_MS = [4_000, 20_000];
+/**
+ * How long after a match the site's copy is read back. The early reads only
+ * count if the report has arrived; the last one is after the game server has
+ * given up retrying (server/src/report.ts: about 74 s at the very worst), so
+ * by then the site's copy is the truth either way.
+ */
+const READ_BACK_MS = [4_000, 20_000, 80_000];
 
 /** A match has ended (the game server's "matchEnd"). Adds it to the career of the fighter `meId`. */
 export function matchEnded(end: ArenaMatchEnd, meId: string): void {
