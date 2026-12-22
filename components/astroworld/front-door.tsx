@@ -114,7 +114,12 @@ export function FrontDoor({
             </div>
           ) : (
             // Guests play straight away; signing in puts their own name and crew on their chimp.
-            <WalletConnect redirectTo="/astroworld" label="Sign in" className="max-w-[16rem] text-right [&_p]:hidden [&_button]:min-h-0! [&_button]:px-3! [&_button]:py-1.5! [&_button]:text-xs!" />
+            // Dressed as a quiet top-bar button: the one gold button on this screen is Fight now.
+            <WalletConnect
+              redirectTo="/astroworld"
+              label="Sign in"
+              className="max-w-[16rem] text-right [&_p]:hidden [&_button]:min-h-[2.15rem]! [&_button]:rounded-[0.55rem]! [&_button]:border! [&_button]:border-[#b57bff]/60! [&_button]:bg-[linear-gradient(180deg,rgba(44,24,92,0.85),rgba(10,6,24,0.88))]! [&_button]:px-3! [&_button]:py-1.5! [&_button]:text-xs! [&_button]:text-[#e9ddff]! [&_button]:shadow-none!"
+            />
           )}
         </div>
       </div>
