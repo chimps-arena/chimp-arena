@@ -12,9 +12,17 @@ primary_region = "iad"
 [build]
   dockerfile = "Dockerfile"
 
+# Secrets (set with `fly secrets set NAME=value`, never written in this file):
+#   ASTROWORLD_PASS_PUBLIC_KEY  public half of the player-pass key: who is joining (see .env.local.example)
+#   ASTROWORLD_REPORT_SECRET    the same value the site has: signs the match reports that keep Arena Glory
+# Without them the game still runs: everyone is a visitor, and careers stay on each player's own device.
+# GET /health shows which are in place ("passes", "matchReports").
+
 [env]
   PORT = "8080"
   MAX_HUB_ROOMS = "25"
+  # Where finished Arena matches are reported (server/src/report.ts). Not a secret.
+  ASTROWORLD_SITE_URL = "https://astrochimpz.com"
 
 [http_service]
   internal_port = 8080

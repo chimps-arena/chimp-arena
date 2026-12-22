@@ -15,6 +15,7 @@
  */
 import { Client, Room } from "@colyseus/core";
 import { worldCovers, worldDocks } from "../world-covers";
+import { verifyPass } from "../pass";
 import { schema, t } from "@colyseus/schema";
 import { englishDataset, englishRecommendedTransformers, RegExpMatcher, TextCensor } from "obscenity";
 import {
@@ -50,8 +51,12 @@ import {
   SAFE_RADIUS,
   SHOT_DAMAGE,
   SHOT_RANGE,
+  positionAt,
+  recordSample,
+  rewindFor,
 } from "@chimp-arena/shared";
 import type {
+  PlayerPass,
   HubChatBroadcast,
   HubChatMessage,
   HubJoinOptions,
@@ -65,6 +70,8 @@ import type {
   HubShootMessage,
   HubShotBroadcast,
   HubSkinMessage,
+  PosSample,
+  Cover,
   Vec3,
 } from "@chimp-arena/shared";
 
@@ -83,6 +90,12 @@ export const HubPlayer = schema(
     alive: t.boolean().default(true),
     kills: t.number().default(0),
     deaths: t.number().default(0),
+    // From the player's pass (see shared crews.ts); all "" for a visitor or a player with no crew.
+    crew: t.string().default(""),
+    crewTag: t.string().default(""),
+    crewColor: t.string().default(""),
+    /** A fighter the server plays itself (Arena matches). Always shown as a bot on screen. */
+    bot: t.boolean().default(false),
   },
   "HubPlayer",
 );
@@ -90,6 +103,14 @@ export const HubPlayer = schema(
 export const HubRoomState = schema(
   {
     players: t.map(HubPlayer),
+    // Arena match rooms only (see ArenaRoom); the open world leaves these alone.
+    /** "" in the open world, else waiting | countdown | live | results. */
+    phase: t.string().default(""),
+    /** Whole seconds left in the current phase (0 while waiting). */
+    secondsLeft: t.number().default(0),
+    /** Name of the last match's winner, shown with the results. */
+    winner: t.string().default(""),
+    killTarget: t.number().default(0),
   },
   "HubRoomState",
 );
@@ -106,7 +127,7 @@ function clean(text: string): string {
 const finite = (...v: unknown[]) => v.every((n) => typeof n === "number" && Number.isFinite(n));
 const vec = (v: unknown): v is Vec3 => !!v && finite((v as Vec3).x, (v as Vec3).y, (v as Vec3).z);
 
-interface Track {
+export interface Track {
   lastMoveAt: number;
   lastTravelAt: number;
   lastShotAt: number;
@@ -115,7 +136,22 @@ interface Track {
   /** Reload finishes at this time (0 = not reloading). */
   reloadUntil: number;
   chatTimes: number[];
+  /** Round-trip time to this player, ms (0 until measured). */
+  rtt: number;
+  pingId: number;
+  pingAt: number;
+  /** Where they were over the last second, for lag compensation. */
+  hist: PosSample[];
+  /** Who this is, when they came with a valid pass. Never sent to other players. */
+  pass: PlayerPass | null;
 }
+
+function newTrack(pass: PlayerPass | null): Track {
+  return { lastMoveAt: Date.now(), lastTravelAt: 0, lastShotAt: 0, ammo: MAG_SIZE, reloadUntil: 0, chatTimes: [], rtt: 0, pingId: -1, pingAt: 0, hist: [], pass };
+}
+
+/** How often each player's connection is timed. */
+const PING_EVERY_MS = 2000;
 
 /** A random spot in the Core, facing roughly outward. */
 export function spawnPoint(): HubRespawnMessage {
@@ -152,8 +188,44 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
   seatReservationTimeout = 45;
   private counted = false;
 
-  private tracks = new WeakMap<HubPlayerT, Track>();
+  protected tracks = new WeakMap<HubPlayerT, Track>();
   private chatSeq = 0;
+  private pingSeq = 0;
+  /** How long a killed player waits to come back. */
+  protected respawnMs: number = RESPAWN_MS;
+
+  /* ---- what a different kind of room (an Arena match) can change ---- */
+
+  /** Where a player appears when they join or come back from a kill. */
+  protected spawnFor(_sessionId: string): HubRespawnMessage {
+    return spawnPoint();
+  }
+  /** May this player fire right now? (The Core is a safe zone.) */
+  protected canShoot(shooter: HubPlayerT): boolean {
+    return !inSafeZone(shooter.x, shooter.z);
+  }
+  /** Can this player be hurt right now? Players in the Core can't, even from outside it. */
+  protected canBeHurt(target: HubPlayerT): boolean {
+    return !inSafeZone(target.x, target.z);
+  }
+  /** May this player stand at (x, z)? */
+  protected canStandAt(_player: HubPlayerT, _x: number, _z: number): boolean {
+    return true;
+  }
+  protected roversAllowed(): boolean {
+    return true;
+  }
+  protected flightsAllowed(): boolean {
+    return true;
+  }
+  /** What stops bullets here. */
+  protected covers(): readonly Cover[] {
+    return worldCovers();
+  }
+  /** A shot landed (the target may have just died). */
+  protected onHit(_shooterId: string, _targetId: string): void {}
+  /** Someone was killed. */
+  protected onKilled(_killerId: string, _victimId: string, _headshot: boolean): void {}
 
   onCreate(): void {
     if (openRooms >= MAX_HUB_ROOMS) throw new Error("Astroworld is full right now - try again in a minute");
@@ -173,6 +245,7 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
       const elapsed = Math.max(0, (now - track.lastMoveAt) / 1000);
       const maxDist = HUB_SPEED[player.mode as HubMode] * elapsed + 0.5; // slack for network jitter
       if (Math.hypot(msg.x - player.x, msg.z - player.z) > maxDist) return;
+      if (!this.canStandAt(player, msg.x, msg.z)) return;
 
       player.x = msg.x;
       player.z = msg.z;
@@ -181,14 +254,38 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
       player.pitch = finite(msg.pitch) ? Math.min(Math.max(msg.pitch!, -1.4), 1.4) : 0;
       player.crouch = msg.crouch === true && player.mode === "walk";
       track.lastMoveAt = now;
+      recordSample(track.hist, { t: now, x: player.x, y: player.y, z: player.z, crouch: player.crouch });
     });
+
+    // Time every connection, so shots can be checked against what the
+    // shooter saw (see shared/lag.ts). A client that never answers is simply
+    // not compensated.
+    this.onMessage("pong", (client, id: unknown) => {
+      const player = this.state.players.get(client.sessionId);
+      const track = player && this.tracks.get(player);
+      if (!track || id !== track.pingId) return;
+      const sample = Date.now() - track.pingAt;
+      track.rtt = track.rtt > 0 ? track.rtt * 0.7 + sample * 0.3 : Math.max(1, sample);
+      track.pingId = -1;
+    });
+    this.clock.setInterval(() => {
+      const now = Date.now();
+      for (const client of this.clients) {
+        const player = this.state.players.get(client.sessionId);
+        const track = player && this.tracks.get(player);
+        if (!track) continue;
+        track.pingId = ++this.pingSeq;
+        track.pingAt = now;
+        client.send("ping", track.pingId);
+      }
+    }, PING_EVERY_MS);
 
     this.onMessage("travel", (client, msg: HubTravelMessage) => this.travel(client, msg));
 
     this.onMessage("mode", (client, msg: HubModeMessage) => {
       const player = this.state.players.get(client.sessionId);
       if (!player || !player.alive) return;
-      if (msg?.mode === "walk" || msg?.mode === "rover") player.mode = msg.mode;
+      if (msg?.mode === "walk" || (msg?.mode === "rover" && this.roversAllowed())) player.mode = msg.mode;
     });
 
     this.onMessage("skin", (client, msg: HubSkinMessage) => {
@@ -196,7 +293,7 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
       if (player && isCharacterId(msg?.skin)) player.skin = msg.skin;
     });
 
-    this.onMessage("shoot", (client, msg: HubShootMessage) => this.shoot(client, msg));
+    this.onMessage("shoot", (client, msg: HubShootMessage) => this.fire(client.sessionId, msg));
     this.onMessage("reload", (client) => {
       const player = this.state.players.get(client.sessionId);
       const track = player && this.tracks.get(player);
@@ -221,6 +318,8 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
         from: client.sessionId,
         name: player.name,
         color: characterById(player.skin).glow,
+        crewTag: player.crewTag,
+        crewColor: player.crewColor,
         text: clean(text),
         at: now,
       };
@@ -236,7 +335,7 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
   private travel(client: Client, msg: HubTravelMessage): void {
     const player = this.state.players.get(client.sessionId);
     const track = player && this.tracks.get(player);
-    if (!player || !track || !player.alive || player.mode !== "walk") return;
+    if (!player || !track || !player.alive || player.mode !== "walk" || !this.flightsAllowed()) return;
     const dest = STARPORTS.find((s) => s.id === msg?.to);
     if (!dest) return;
     const now = Date.now();
@@ -253,16 +352,21 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
     player.ry = spot.ry;
     track.lastTravelAt = now;
     track.lastMoveAt = now;
+    track.hist.length = 0;
     const arrived: HubTravelBroadcast = { to: dest.id, name: dest.name, ...spot };
     client.send("travel", arrived);
   }
 
-  private shoot(client: Client, msg: HubShootMessage): void {
-    const shooter = this.state.players.get(client.sessionId);
+  /**
+   * One pull of the trigger. Every shot in the game comes through here,
+   * whoever fires it: a real player's message or a bot the server is playing.
+   */
+  protected fire(shooterId: string, msg: HubShootMessage): void {
+    const shooter = this.state.players.get(shooterId);
     const track = shooter && this.tracks.get(shooter);
     if (!shooter || !track || !shooter.alive || shooter.mode !== "walk") return;
     if (!vec(msg?.o) || !vec(msg?.d)) return;
-    if (inSafeZone(shooter.x, shooter.z)) return; // weapons are holstered in the Core
+    if (!this.canShoot(shooter)) return; // weapons are holstered in the Core
 
     const now = Date.now();
     if (now - track.lastShotAt < FIRE_INTERVAL_MS) return;
@@ -288,20 +392,25 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
     const d = { x: msg.d.x / len, y: msg.d.y / len, z: msg.d.z / len };
 
     // Buildings stop bullets: nobody behind a wall can be hit through it.
-    const wall = Math.min(shotBlockedAt(o, d, worldCovers(), SHOT_RANGE), terrainBlockedAt(o, d, SHOT_RANGE));
+    const wall = Math.min(shotBlockedAt(o, d, this.covers(), SHOT_RANGE), terrainBlockedAt(o, d, SHOT_RANGE));
+    // Lag compensation: check the shot against where each target was when
+    // the shooter fired, not where they have moved to since.
+    const rewind = rewindFor(track.rtt);
     let best: { id: string; t: number; head: boolean } | null = null;
     this.state.players.forEach((target, id) => {
-      if (id === client.sessionId || !target.alive) return;
+      if (id === shooterId || !target.alive) return;
       const rover = target.mode === "rover";
-      const ty = groundHeight(target.x, target.z) + target.y;
-      const hit = rayVsPlayer(o, d, { x: target.x, y: ty, z: target.z }, rover ? 1.7 : 0.55, rover ? 2.2 : target.crouch ? 1.45 : 1.95);
+      const past = rewind > 0 ? positionAt(this.tracks.get(target)?.hist ?? [], now - rewind) : null;
+      const at = past ?? target;
+      const ty = groundHeight(at.x, at.z) + at.y;
+      const hit = rayVsPlayer(o, d, { x: at.x, y: ty, z: at.z }, rover ? 1.7 : 0.55, rover ? 2.2 : at.crouch ? 1.45 : 1.95);
       if (hit && hit.t <= wall && (!best || hit.t < best.t)) best = { id, t: hit.t, head: hit.head && !rover };
     });
 
     const hitInfo = best as { id: string; t: number; head: boolean } | null;
     const reach = hitInfo ? hitInfo.t : wall;
     const shot: HubShotBroadcast = {
-      from: client.sessionId,
+      from: shooterId,
       o,
       end: { x: o.x + d.x * reach, y: o.y + d.y * reach, z: o.z + d.z * reach },
       hit: null,
@@ -310,10 +419,11 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
     if (hitInfo) {
       const target = this.state.players.get(hitInfo.id)!;
       // Players standing in the Core can't be hurt, even from outside it.
-      if (!inSafeZone(target.x, target.z)) {
+      if (this.canBeHurt(target)) {
         shot.hit = hitInfo.id;
         target.hp = Math.max(0, target.hp - (hitInfo.head ? HEADSHOT_DAMAGE : SHOT_DAMAGE));
-        if (target.hp === 0) this.kill(shooter, client.sessionId, target, hitInfo.id, hitInfo.head);
+        this.onHit(shooterId, hitInfo.id);
+        if (target.hp === 0) this.kill(shooter, shooterId, target, hitInfo.id, hitInfo.head);
       }
     }
     this.broadcast("shot", shot);
@@ -325,41 +435,79 @@ export class HubRoom extends Room<{ state: InstanceType<typeof HubRoomState> }> 
     victim.alive = false;
     const line: HubKillBroadcast = { killer: killerId, killerName: killer.name, victim: victimId, victimName: victim.name, headshot };
     this.broadcast("kill", line);
+    this.onKilled(killerId, victimId, headshot);
 
     this.clock.setTimeout(() => {
-      const still = this.state.players.get(victimId);
-      if (!still) return;
-      const spot = spawnPoint();
-      still.x = spot.x;
-      still.z = spot.z;
-      still.ry = spot.ry;
-      still.y = 0;
-      still.mode = "walk";
-      still.hp = MAX_HP;
-      still.alive = true;
-      const track = this.tracks.get(still);
-      if (track) {
-        track.lastMoveAt = Date.now();
-        track.ammo = MAG_SIZE;
-        track.reloadUntil = 0;
-      }
-      this.clients.getById(victimId)?.send("respawn", spot);
-    }, RESPAWN_MS);
+      // Already back (an Arena match restarted and placed everyone).
+      if (this.state.players.get(victimId)?.alive === false) this.revive(victimId, this.spawnFor(victimId));
+    }, this.respawnMs);
   }
 
-  onJoin(client: Client, options?: HubJoinOptions): void {
+  /** Put a player at `spot`, alive, full health, full magazine, and tell their client. */
+  protected revive(sessionId: string, spot: HubRespawnMessage): void {
+    const player = this.state.players.get(sessionId);
+    if (!player) return;
+    player.x = spot.x;
+    player.z = spot.z;
+    player.ry = spot.ry;
+    player.y = 0;
+    player.mode = "walk";
+    player.hp = MAX_HP;
+    player.alive = true;
+    const track = this.tracks.get(player);
+    if (track) {
+      track.lastMoveAt = Date.now();
+      track.ammo = MAG_SIZE;
+      track.reloadUntil = 0;
+      track.hist.length = 0;
+    }
+    this.clients.getById(sessionId)?.send("respawn", spot);
+  }
+
+  /**
+   * `pass` is for rooms that checked it earlier (an Arena spectator given a
+   * fighter's place minutes after joining, when the pass itself has expired).
+   */
+  onJoin(client: Client, options?: HubJoinOptions, pass: PlayerPass | null = verifyPass(options?.pass)): void {
     const player = new HubPlayer();
     const name = cleanText(options?.name, NAME_MAX_LENGTH);
-    player.name = name && !matcher.hasMatch(name) ? name : `Chimp-${client.sessionId.slice(0, 4)}`;
+    // A pass carries the handle the site vouches for; otherwise it is whatever the visitor typed.
+    player.name = pass ? pass.handle : name && !matcher.hasMatch(name) ? name : `Chimp-${client.sessionId.slice(0, 4)}`;
+    if (pass?.crew) {
+      player.crew = pass.crew.slug;
+      player.crewTag = pass.crew.tag;
+      player.crewColor = pass.crew.color;
+    }
     if (isCharacterId(options?.skin)) player.skin = options.skin;
 
-    const spot = spawnPoint();
+    // Coming back from an Arena match: step out at the Arena's landing pad, not across the map in the Core.
+    const arenaPad = options?.at === "arena" ? STARPORTS.find((s) => s.id === "arena") : undefined;
+    const spot = arenaPad ? arrivalSpot(arenaPad) : this.spawnFor(client.sessionId);
     player.x = spot.x;
     player.z = spot.z;
     player.ry = spot.ry;
 
     this.state.players.set(client.sessionId, player);
-    this.tracks.set(player, { lastMoveAt: Date.now(), lastTravelAt: 0, lastShotAt: 0, ammo: MAG_SIZE, reloadUntil: 0, chatTimes: [] });
+    this.tracks.set(player, newTrack(pass));
+  }
+
+  /**
+   * Put a fighter in the world that the server plays itself. It has a body,
+   * a rifle and a magazine like anyone else, and no connection: the room
+   * that added it moves it and fires for it (through `fire`, so the same
+   * rules apply).
+   */
+  protected addBot(id: string, name: string, skin: string, spot: HubRespawnMessage): HubPlayerT {
+    const player = new HubPlayer();
+    player.name = name;
+    player.bot = true;
+    if (isCharacterId(skin)) player.skin = skin;
+    player.x = spot.x;
+    player.z = spot.z;
+    player.ry = spot.ry;
+    this.state.players.set(id, player);
+    this.tracks.set(player, newTrack(null));
+    return player;
   }
 
   /**
