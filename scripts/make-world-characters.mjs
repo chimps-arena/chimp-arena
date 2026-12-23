@@ -77,7 +77,9 @@ for (const r of rows) {
     continue;
   }
   const colors = await palette(local);
-  out.push({ id: r.id, name: r.name, tier: r.tier, image: `/nft-thumbs/${id}.webp`, ...colors });
+  // The small square the game's name tags use (scripts/make-game-faces.mjs makes them; run it after this for new characters).
+  const face = existsSync(`public/astroworld/faces/${r.id}.webp`) ? { face: `/astroworld/faces/${r.id}.webp` } : {};
+  out.push({ id: r.id, name: r.name, tier: r.tier, image: `/nft-thumbs/${id}.webp`, ...face, ...colors });
   console.log(`${r.id.padEnd(34)} suit ${colors.suit} trim ${colors.trim} glow ${colors.glow}`);
 }
 

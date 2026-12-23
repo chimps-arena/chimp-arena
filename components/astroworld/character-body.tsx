@@ -10,10 +10,11 @@
  * fails to load falls back to the code rig instead of breaking the scene.
  */
 
-import { createContext, Suspense, useContext, useEffect, useMemo, useRef } from "react";
+import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { leanTextures } from "./texture-budget";
+import { quality } from "./quality";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mapClips, resolveRole, type CharacterLook, type ClipRole } from "@chimp-arena/shared";
@@ -24,7 +25,23 @@ const MODEL_DIR = "/models/characters/";
 const TARGET_HEIGHT = 1.9;
 const FADE = 0.2;
 
-export type ModelIndex = Record<string, { file: string }>;
+export type ModelIndex = Record<string, { file: string; lite?: string }>;
+
+/**
+ * Which file to load for a character: on Low graphics the phone-sized copy when there is one
+ * (colour picture only, 512 px: a fraction of the download; scripts/make-lite-models.mjs),
+ * otherwise the full model. The first answer for a character stands for the whole visit, so a
+ * change of graphics mid-game never makes a body on screen download again.
+ */
+const pickedUrl = new Map<string, string>();
+function modelUrl(entry: ModelIndex[string]): string {
+  let url = pickedUrl.get(entry.file);
+  if (!url) {
+    url = MODEL_DIR + (quality().textureMax > 0 && entry.lite ? entry.lite : entry.file);
+    pickedUrl.set(entry.file, url);
+  }
+  return url;
+}
 
 export const ModelIndexContext = createContext<ModelIndex>({});
 
@@ -38,18 +55,49 @@ export async function fetchModelIndex(): Promise<ModelIndex> {
   }
 }
 
+/** Start a character's model downloading before anything needs to draw it (the player's own, at the front door). */
+export function preloadCharacter(index: ModelIndex, id: string) {
+  const entry = index[id];
+  if (entry) useGLTF.preload(modelUrl(entry), false, true, leanTextures);
+}
+
 export function CharacterBody({ look, pose }: { look: CharacterLook; pose: () => PoseInput }) {
   const index = useContext(ModelIndexContext);
   const entry = index[look.id];
   const fallback = <ChimpRig look={look} pose={pose} />;
   if (!entry) return fallback;
-  return (
+  const url = modelUrl(entry);
+  const fullUrl = MODEL_DIR + entry.file;
+  // While the model downloads: nothing for a moment, and only then the stand-in. A model is
+  // usually here within a second, and a stand-in shown first means everyone who walks in
+  // mid-match is seen changing bodies. (A model that fails gets the stand-in at once.)
+  const meanwhile = <After ms={2000}>{fallback}</After>;
+  const full = (
     <ModelErrorBoundary key={entry.file} fallback={fallback}>
-      <Suspense fallback={fallback}>
-        <GlbCharacter url={MODEL_DIR + entry.file} look={look} pose={pose} />
+      <Suspense fallback={meanwhile}>
+        <GlbCharacter url={fullUrl} look={look} pose={pose} />
       </Suspense>
     </ModelErrorBoundary>
   );
+  if (url === fullUrl) return full;
+  // The phone-sized copy; if that file is missing or broken, the full model takes over.
+  return (
+    <ModelErrorBoundary key={url} fallback={full} what={`phone-sized character model (${look.id})`}>
+      <Suspense fallback={meanwhile}>
+        <GlbCharacter url={url} look={look} pose={pose} />
+      </Suspense>
+    </ModelErrorBoundary>
+  );
+}
+
+/** Its children, but only after `ms`. */
+function After({ ms, children }: { ms: number; children: ReactNode }) {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDue(true), ms);
+    return () => clearTimeout(t);
+  }, [ms]);
+  return due ? <>{children}</> : null;
 }
 
 // Moved to its own file so any model component can use it without circular imports.

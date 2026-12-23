@@ -95,7 +95,7 @@ export function FrontDoor({
       aria-label={`Your chimp: ${look.name}. Change`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={look.image} alt="" className="h-11 w-11 rounded-md object-cover short:h-9 short:w-9" style={{ boxShadow: `0 0 0 1.5px ${look.glow}` }} />
+      <img src={look.face} alt="" className="h-11 w-11 rounded-md object-cover short:h-9 short:w-9" style={{ boxShadow: `0 0 0 1.5px ${look.glow}` }} />
       <span className="leading-tight">
         <span className="block text-sm font-bold">{look.name}</span>
         <span className="gh-label block" style={{ color: TIER_COLOR[look.tier] }}>

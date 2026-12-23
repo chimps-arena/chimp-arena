@@ -281,7 +281,19 @@ const skyMaterial = new THREE.ShaderMaterial({
  * metal and glass when there's something to reflect - without this they read
  * as flat black.
  */
-export function WorldLighting() {
+export function WorldLighting({ reflections = true }: { reflections?: boolean }) {
+  // Without the reflection picture (Low graphics) its share of the light is missing, so the two
+  // fill lights are turned up by 1.4, which measured the same brightness on the Arena floor and fighters.
+  if (!reflections) {
+    return (
+      <>
+        <ambientLight intensity={0.77} color="#d8ccff" />
+        <hemisphereLight args={["#cbb8ff", "#4a3a58", 1.54]} />
+        <directionalLight position={[80, 120, 60]} intensity={2.4} color="#ffe2b8" />
+        <directionalLight position={[-90, 60, -80]} intensity={0.9} color="#8fb4ff" />
+      </>
+    );
+  }
   return (
     <>
       <ambientLight intensity={0.55} color="#d8ccff" />

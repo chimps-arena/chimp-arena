@@ -24,6 +24,8 @@ export interface CharacterLook {
   tier: "common" | "rare" | "one_of_one";
   /** NFT art thumbnail, site-relative. */
   image: string;
+  /** The same picture as a small square (192 px, about a tenth of the download), for name tags and the HUD. */
+  face: string;
   outfit: Outfit;
   head: Headwear;
   species: Species;
@@ -118,6 +120,8 @@ interface GeneratedCharacter {
   name: string;
   tier: string;
   image: string;
+  /** Written by scripts/make-game-faces.mjs; without it the big picture is used. */
+  face?: string;
   suit: string;
   trim: string;
   glow: string;
@@ -131,6 +135,7 @@ export const CHARACTERS: CharacterLook[] = (characters as GeneratedCharacter[]).
     name: c.name,
     tier: c.tier as CharacterLook["tier"],
     image: c.image,
+    face: c.face ?? c.image,
     outfit: look?.outfit ?? "casual",
     head: look?.head ?? "none",
     species: look?.species ?? "chimp",

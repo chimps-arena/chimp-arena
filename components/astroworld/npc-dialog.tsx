@@ -628,7 +628,7 @@ function Conversation({ npcKey, context }: { npcKey: string; context: NpcContext
       <div className="pointer-events-auto max-h-full w-full max-w-xl overflow-y-auto gh-panel gh-panel-solid gh-edge-gold p-4 touchui:p-3">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={look.image} alt="" className="h-14 w-14 rounded-lg border border-white/20 object-cover" />
+          <img src={look.face} alt="" className="h-14 w-14 rounded-lg border border-white/20 object-cover" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-lg font-bold">{look.name}</div>
             <div className="text-[11px] uppercase tracking-wider text-amber-300">{spec?.role ?? "NPC"}</div>

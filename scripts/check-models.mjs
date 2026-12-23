@@ -7,7 +7,7 @@
 // cover, its size and triangle count, and its compression. Models that pass
 // are written to index.json in that folder - the game only loads models
 // listed there, so a broken file never reaches players.
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mapClips, REQUIRED_ROLES, OPTIONAL_ROLES } from "../shared/src/model-clips.ts";
 
@@ -105,7 +105,8 @@ for (const f of files) {
   for (const n of notes) console.log(`      ${n}`);
   for (const w of warns) console.log(`  !   ${w}`);
   for (const e of errors) console.log(`  x   ${e}`);
-  if (ok) index[id] = { file: f, clips };
+  // A phone-sized copy (scripts/make-lite-models.mjs) is listed beside it; the game loads that one on Low graphics.
+  if (ok) index[id] = { file: f, ...(existsSync(join(DIR, "lite", f)) ? { lite: `lite/${f}` } : {}), clips };
 }
 
 writeFileSync(join(DIR, "index.json"), JSON.stringify(index, null, 2) + "\n");

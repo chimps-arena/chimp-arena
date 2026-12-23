@@ -45,8 +45,18 @@ export interface QualitySettings {
   lazyHeroes: boolean;
   /** Longest side of a model texture, in pixels; 0 = as the artists made them. */
   textureMax: number;
-  /** In a match and behind the start screen, build only the Arena, not the world around it. */
+  /**
+   * In a match and behind the start screen, always build only the Arena, not the world around
+   * it. (Where this is off, HubScene still does so until the player first enters the open world,
+   * so a first match never waits for the city; after that the world stays built through matches.)
+   */
   arenaOnly: boolean;
+  /**
+   * A surrounding picture for metal and glass to reflect. Making it is the single slowest step
+   * of starting the game (about a quarter of the work before the start screen), and Low's plain
+   * materials have nothing shiny to show it on, so Low is lit by its lamps alone.
+   */
+  reflections: boolean;
   /** The lightest settings, in use because the game closed by itself here before. */
   safe: boolean;
 }
@@ -62,6 +72,7 @@ const HIGH: QualitySettings = {
   lazyHeroes: false,
   textureMax: 0,
   arenaOnly: false,
+  reflections: true,
   safe: false,
 };
 
@@ -76,6 +87,7 @@ const LOW: QualitySettings = {
   lazyHeroes: true,
   textureMax: 512,
   arenaOnly: true,
+  reflections: false,
   safe: false,
 };
 

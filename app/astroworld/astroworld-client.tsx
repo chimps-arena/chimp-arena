@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
+import { preconnect } from "react-dom";
 import { markStage } from "@/components/astroworld/load-report";
+import { SERVER_URL } from "@/components/astroworld/server-url";
 import { useSession } from "@/components/session-provider";
 
 // While the game downloads. It already fills the window, like the game will,
@@ -18,7 +20,8 @@ const Placeholder = () => (
 );
 
 // WebGL + websockets: client-only, and kept out of every other page's bundle.
-const HubScene = dynamic(() => import("@/components/astroworld/hub-scene").then((m) => m.HubScene), {
+const loadGame = () => import("@/components/astroworld/hub-scene").then((m) => m.HubScene);
+const HubScene = dynamic(loadGame, {
   ssr: false,
   loading: Placeholder,
 });
@@ -28,6 +31,13 @@ export function AstroworldClient() {
   // The visit's note starts here, before the game itself has downloaded: a phone that gives up
   // during that download is then on record too.
   useEffect(() => markStage("open"), []);
+  // Two head starts, taken while the session is still being checked: the game's own code starts
+  // downloading now (not after the session answers), and the browser opens its connection to the
+  // game server, so joining a match later does not begin with a handshake.
+  useEffect(() => void loadGame().catch(() => {}), []);
+  // Both kinds: the join's permission check travels without cookies, the join itself with them (see keepServerWarm).
+  preconnect(SERVER_URL);
+  preconnect(SERVER_URL, { crossOrigin: "anonymous" });
   // Wait for the session so we join once, under the player's handle, instead
   // of joining anonymously and then reconnecting when the name arrives.
   if (loading) return <Placeholder />;

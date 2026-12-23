@@ -42,6 +42,7 @@ import { bloomRenderTarget } from "./bloom";
 import { noteLight } from "./light-budget";
 import { applyTier, syncLowMaterials } from "./low-materials";
 import { quality } from "./quality";
+import { reportGate } from "./scene-ready";
 
 /** The camera never draws this layer (it only draws layer 0). */
 const WAITING_LAYER = 31;
@@ -185,12 +186,15 @@ function gateStep(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
   }
 
   // Bring back whatever is ready (or has waited long enough).
-  if (!g.waiting.length || g.t !== 0) return;
-  g.waiting = g.waiting.filter((w) => {
-    if (w.obj.parent && !ready(gl, w.obj) && now - w.since < MAX_WAIT_MS) return true;
-    w.obj.layers.mask = w.mask;
-    return false;
-  });
+  if (g.waiting.length && g.t === 0) {
+    g.waiting = g.waiting.filter((w) => {
+      if (w.obj.parent && !ready(gl, w.obj) && now - w.since < MAX_WAIT_MS) return true;
+      w.obj.layers.mask = w.mask;
+      return false;
+    });
+  }
+  // The loading screens stay up while anything is still hidden here (scene-ready.ts).
+  reportGate(g.queue.length + g.waiting.length);
 }
 
 export function ShaderGate() {
@@ -206,5 +210,7 @@ export function ShaderGate() {
   useFrame((_, dt) => {
     if (on) gateStep(gl, scene, camera, g, dt);
   });
+  // Gone with the canvas: nothing is waiting any more.
+  useEffect(() => () => reportGate(0), []);
   return null;
 }

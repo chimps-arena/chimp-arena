@@ -64,7 +64,7 @@ import {
   type Placement,
 } from "@chimp-arena/shared";
 import { idlePose, type PoseInput } from "./chimp-rig";
-import { CharacterBody, fetchModelIndex, ModelIndexContext, type ModelIndex } from "./character-body";
+import { CharacterBody, fetchModelIndex, ModelIndexContext, preloadCharacter, type ModelIndex } from "./character-body";
 import { Building, type WorldProperty } from "./buildings";
 import { GameBloom, bloomAllowed } from "./bloom";
 import { ModelErrorBoundary } from "./model-error-boundary";
@@ -89,9 +89,11 @@ import { adjustRep, HIDEOUT, isDone, storyStore } from "./story-state";
 import { fetchNews, NEWS_SPOTS, NewsKiosk, type NewsIndex } from "./news";
 import { exchangeColliders } from "./items";
 import { Effects, fx, RoverModel } from "./fx";
-import { GearModel } from "./gear";
+import { GearModel, preloadGear } from "./gear";
 import { autoDropToLow, nextChoice, quality, qualityStore, setQualityChoice } from "./quality";
 import { ShaderGate } from "./shader-gate";
+import { useSceneSettled } from "./scene-ready";
+import { keepServerWarm, SERVER_URL } from "./server-url";
 import { LightBudget } from "./light-budget";
 import { BotTag, CrewTag } from "./crew-tag";
 import { StaticMatrices } from "./static-matrices";
@@ -108,10 +110,6 @@ import { FeedbackButton, FeedbackForm } from "./feedback";
 const SHOWROOM_ROVER = <ShowroomStar fallback={<RoverModel color="#a855f7" />} />;
 const SHOWROOM_LOT = <ShowroomLot />;
 
-/** Game server: env override, else the Fly.io deployment in production builds, else local dev. */
-const SERVER_URL =
-  process.env.NEXT_PUBLIC_HUB_SERVER_URL ??
-  (process.env.NODE_ENV === "production" ? "https://astrochimpz-world.fly.dev" : "http://localhost:2567");
 const SKIN_KEY = "astroworld:skin";
 
 /** Client-side copy of the server's HubPlayer schema fields. */
@@ -223,7 +221,7 @@ function NameTag({
         {bubble && <div className="max-w-[220px] whitespace-normal rounded-lg bg-black/80 px-2 py-1 text-center text-xs text-white shadow">{bubble}</div>}
         <div className="flex items-center gap-1.5 rounded py-0.5 pl-0.5 pr-2 text-white" style={{ background: "rgba(10,8,20,0.8)", borderBottom: `2px solid ${tier}` }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={look.image} alt="" className="h-6 w-6 rounded-sm object-cover" style={{ outline: `1px solid ${tier}` }} />
+          <img src={look.face} alt="" className="h-6 w-6 rounded-sm object-cover" style={{ outline: `1px solid ${tier}` }} />
           <div className="leading-tight">
             <div className="text-[11px] font-semibold">
               <CrewTag tag={crewTag} color={crewColor} />
@@ -1343,8 +1341,9 @@ interface World3DProps {
   door: boolean;
   /**
    * Build only the Arena, on bare ground under the sky: no city, ships, shops or walkers.
-   * For a match (and the start screen) on phones and Low graphics, where the whole world
-   * is more than the device can hold in memory (see `arenaOnly` in quality.ts).
+   * For a match (and the start screen): always on phones and Low graphics, where the whole
+   * world is more than the device can hold in memory (see `arenaOnly` in quality.ts), and on
+   * High until the player first walks out into the world (see HubScene).
    */
   arenaOnly: boolean;
   /** The device took the graphics away (usually out of memory): nothing more will be drawn. */
@@ -1484,7 +1483,7 @@ const World3D = memo(function World3D({
       <LightBudget />
       {/* things that never move stop having their position maths redone every frame */}
       <StaticMatrices />
-      <WorldLighting />
+      <WorldLighting reflections={q.reflections} />
       {/*
         Last safety net: every model already has its own fallback, but if anything
         in the 3D world still throws, only the world is lost and the HUD, chat and
@@ -1786,7 +1785,7 @@ function LiveHud({
             aria-label={`Character: ${look.name}. Change`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={look.image} alt="" className="h-8 w-8 rounded-md object-cover" />
+            <img src={look.face} alt="" className="h-8 w-8 rounded-md object-cover" />
             <span className="hidden leading-tight sm:block">
               {look.name}
               <span className="block text-[9px] uppercase tracking-wider" style={{ color: TIER_COLOR[look.tier] }}>
@@ -1871,7 +1870,7 @@ function LiveHud({
               }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={look.image} alt="" className="h-6 w-6 rounded object-cover" />
+              <img src={look.face} alt="" className="h-6 w-6 rounded object-cover" />
               <span className="flex-1 truncate">{look.name}</span>
               <span className="text-xs text-white/60">change</span>
             </button>
@@ -1950,7 +1949,7 @@ function LiveHud({
     {room && (
       <div className="gh-panel pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2.5 px-2.5 py-1.5 touchui:border-0 touchui:bg-none touchui:p-0 touchui:shadow-none">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={look.image} alt="" className="h-10 w-10 rounded-md object-cover touchui:hidden" style={{ boxShadow: `0 0 0 1.5px ${look.glow}` }} />
+        <img src={look.face} alt="" className="h-10 w-10 rounded-md object-cover touchui:hidden" style={{ boxShadow: `0 0 0 1.5px ${look.glow}` }} />
         <div className="flex flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="gh-label max-w-32 truncate touchui:hidden">{look.name}</span>
@@ -2105,10 +2104,21 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   // The front door stays up until the player picks Fight or Explore.
   const [door, setDoor] = useState(true);
   const graphics = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer).settings;
-  // Phones and Low graphics: a match, and the start screen before it, build only the Arena.
-  const arenaOnly = graphics.arenaOnly && (door || venue.where === "arena");
+  // A match, and the start screen before it, build only the Arena: always on phones and Low
+  // graphics, and on High until the player has walked out into the open world this visit. The
+  // world is 40 MB of models; "Fight now" should not wait for a city nobody asked to see yet.
+  // Once they have been out there it stays built on High, so going between the two is instant.
+  const [worldSeen, setWorldSeen] = useState(false);
+  if (!door && venue.where !== "arena" && !worldSeen) setWorldSeen(true);
+  const arenaOnly = (graphics.arenaOnly || !worldSeen) && (door || venue.where === "arena");
   const [graphicsLost, setGraphicsLost] = useState(false);
   const onGraphicsLost = useCallback(() => setGraphicsLost(true), []);
+  // Nobody watches the game assemble itself (scene-ready.ts). Behind the front door the
+  // scene stays covered until it is whole; on the way into a match or the world a curtain
+  // stays up until the place and the people in it are there. Both then fade.
+  const doorReady = useSceneSettled(door, "door", 500, 12_000);
+  // Each way in (the door's two buttons, into a match, back out of one) is a trip with its own curtain.
+  const [trip, setTrip] = useState(0);
   const { status, room, ids, error, chat, stores, respawnSeq, getRespawn, retry, setJoinSkin } = useHubRoom(playerName, loggedIn, skin, venue, arenaFailed, !door);
   useEffect(() => {
     matchRoom.set(venue);
@@ -2124,6 +2134,12 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
     const t = setTimeout(() => markStage("playing"), 20_000);
     return () => clearTimeout(t);
   }, [status, room]);
+  // In the room: the curtain lifts once everyone's models are in and drawn. 9 s at the most for
+  // a match (it does not wait for anyone, so a slow connection gets a scene still filling in);
+  // the open world is far bigger and nobody is shooting yet, so it may take 20.
+  // Joined is not yet "everyone is here": the people in the room are announced a moment later
+  // (longer on a slow connection), and only then do their models start to load.
+  const arrived = useSceneSettled(trip > 0 && status === "online" && !!room, `${trip}:${room?.roomId ?? ""}`, 500, venue.where === "arena" ? 9_000 : 20_000, ids.length === 0);
   useEffect(() => {
     if (!matchNote) return;
     const t = setTimeout(() => setMatchNote(""), 6000);
@@ -2133,6 +2149,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
     (next: Venue) => {
       document.exitPointerLock?.();
       setMatchNote("");
+      setTrip((t) => t + 1);
       setVenue(next);
       retry(); // drop the old room's players from the screen while the new room connects
     },
@@ -2158,6 +2175,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       // Phones: take the whole screen while we have the tap (browsers only allow it from one).
       if (touch && fullscreen.can && !fullscreen.on) fullscreen.toggle();
       if (fight) setVenue({ where: "arena", spectate: false, back: false });
+      setTrip((t) => t + 1);
       setDoor(false);
       markStage(fight ? "fight" : "explore");
     },
@@ -2208,6 +2226,12 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       live = false;
     };
   }, []);
+
+  // While the player reads the front door: their own chimp and the rifle, so the way in has less to fetch.
+  useEffect(() => preloadCharacter(models, skin), [models, skin]);
+  useEffect(() => preloadGear(["rifle-standard"]), []);
+  // ...and the connections the join will use, held open.
+  useEffect(() => (door ? keepServerWarm() : undefined), [door]);
 
   // Astro-News issue for the kiosk (none published = no kiosk).
   const [news, setNews] = useState<NewsIndex | null>(null);
@@ -2373,6 +2397,8 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   const nextView = useCallback(() => {
     touchInput.current.view = true;
   }, []);
+  // Up while joining, and after that until the scene has settled (see `arrived`).
+  const curtain = status !== "offline" && ((status === "connecting" && !room) || (trip > 0 && !arrived));
 
   return (
     <div
@@ -2403,6 +2429,9 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         arenaOnly={arenaOnly}
         onGraphicsLost={onGraphicsLost}
       />
+
+      {/* the scene behind the front door: covered while it is built, then faded in whole */}
+      {door && <div data-aw="door-cover" className={`pointer-events-none absolute inset-0 z-[5] bg-[#07051a] transition-opacity duration-700 ${doorReady ? "opacity-0" : "opacity-100"}`} />}
 
       {!door && <ArenaMatchHud room={status === "online" ? room : null} venue={venue} touch={touch} onFight={fightInArena} onWatch={watchArena} onLeave={leaveArena} />}
       {matchNote && (
@@ -2531,9 +2560,17 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         />
       )}
 
-      {/* joining: one calm screen instead of a half-built world with dead controls */}
-      {!door && status === "connecting" && !room && (
-        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#07051a]/90 text-white backdrop-blur-sm">
+      {/*
+        On the way in: one calm, solid screen until the place is whole, never a half-built
+        world with dead controls. It stays in the page and fades, so the scene is revealed
+        rather than switched on.
+      */}
+      {!door && (
+        <div
+          data-aw="curtain"
+          aria-hidden={!curtain}
+          className={`absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#07051a] text-white transition-opacity duration-500 ${curtain ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        >
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-violet-400/30 border-t-violet-300" />
           <div className="text-center">
             <div className="gh-title text-2xl tracking-[0.25em] text-violet-100 drop-shadow-[0_0_16px_rgba(181,123,255,0.8)]">Astroworld</div>

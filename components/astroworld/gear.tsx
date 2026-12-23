@@ -10,6 +10,7 @@ import { Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { leanTextures } from "./texture-budget";
+import { quality } from "./quality";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "./model-error-boundary";
 
@@ -35,23 +36,45 @@ export const TOOLS: Record<ToolId, { name: string; tier: string; glow: string }>
 export const TOOL_IDS = Object.keys(TOOLS) as ToolId[];
 
 const isWeapon = (id: GearId): id is WeaponId => id.startsWith("rifle-");
-export const gearUrl = (id: GearId) => `/models/${isWeapon(id) ? "weapons" : "tools"}/${id}.glb`;
+const fullUrl = (id: GearId) => `/models/${isWeapon(id) ? "weapons" : "tools"}/${id}.glb`;
+/**
+ * On Low graphics the rifles come from their phone-sized copies (scripts/make-lite-models.mjs
+ * writes one for every weapon). The first answer for a piece of gear stands for the whole visit,
+ * so a change of graphics mid-game never makes a rifle in someone's hands download again.
+ */
+const pickedUrl = new Map<GearId, string>();
+export function gearUrl(id: GearId): string {
+  let url = pickedUrl.get(id);
+  if (!url) {
+    url = isWeapon(id) && quality().textureMax > 0 ? `/models/weapons/lite/${id}.glb` : fullUrl(id);
+    pickedUrl.set(id, url);
+  }
+  return url;
+}
 
 /**
  * A kit model scaled so its longest side is `length` metres, centred on the
  * origin (weapons and tools are held or racked, not stood on the ground).
  */
 /** A weapon or tool; if its model fails to download it is left out instead of crashing the game. */
-export function GearModel(props: { id: GearId; length: number }) {
+export function GearModel({ id, length }: { id: GearId; length: number }) {
+  const url = gearUrl(id);
+  const full = (
+    <ModelErrorBoundary fallback={null} what={`gear model (${id})`}>
+      <GearModelInner url={fullUrl(id)} length={length} />
+    </ModelErrorBoundary>
+  );
+  if (url === fullUrl(id)) return full;
+  // The phone-sized copy; if that file is missing or broken, the full model takes over.
   return (
-    <ModelErrorBoundary fallback={null} what={`gear model (${props.id})`}>
-      <GearModelInner {...props} />
+    <ModelErrorBoundary fallback={full} what={`phone-sized gear model (${id})`}>
+      <GearModelInner url={url} length={length} />
     </ModelErrorBoundary>
   );
 }
 
-function GearModelInner({ id, length }: { id: GearId; length: number }) {
-  const gltf = useGLTF(gearUrl(id), false, true, leanTextures);
+function GearModelInner({ url, length }: { url: string; length: number }) {
+  const gltf = useGLTF(url, false, true, leanTextures);
   const model = useMemo(() => {
     const s = gltf.scene.clone(true);
     const box = new THREE.Box3().setFromObject(s);
