@@ -9,6 +9,7 @@
 import { Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { leanTextures } from "./texture-budget";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "./model-error-boundary";
 
@@ -50,7 +51,7 @@ export function GearModel(props: { id: GearId; length: number }) {
 }
 
 function GearModelInner({ id, length }: { id: GearId; length: number }) {
-  const gltf = useGLTF(gearUrl(id), false, true);
+  const gltf = useGLTF(gearUrl(id), false, true, leanTextures);
   const model = useMemo(() => {
     const s = gltf.scene.clone(true);
     const box = new THREE.Box3().setFromObject(s);
@@ -65,7 +66,7 @@ function GearModelInner({ id, length }: { id: GearId; length: number }) {
 }
 
 export function preloadGear(ids: GearId[]) {
-  for (const id of ids) useGLTF.preload(gearUrl(id), false, true);
+  for (const id of ids) useGLTF.preload(gearUrl(id), false, true, leanTextures);
 }
 
 /* ------------------------------ displays ------------------------------ */

@@ -6,7 +6,7 @@
  */
 
 import type { Cover } from "@chimp-arena/shared";
-import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Environment, Lightformer, Stars } from "@react-three/drei";
 import { Html } from "./drei-html";
@@ -16,8 +16,6 @@ import { preloadCoreItems, ResourceExchange } from "./items";
 import { AstrocorpPlaza, AstrocorpTower, HQ_PLAZA_COVERS } from "./astrocorp-plaza";
 import { LunarGround } from "./lunar-ground";
 import { ModelErrorBoundary } from "./model-error-boundary";
-
-preloadCoreItems();
 
 /** Solid things the local player can't walk through: [x, z, radius]. */
 /** Astrocorp HQ: [x, z, radius, height] (see Cover in shared/world-layout). */
@@ -326,6 +324,21 @@ function Sky() {
   );
 }
 
+/**
+ * The least a place needs to stand in: the sky and the bare ground. What the
+ * game builds around the Arena when only the Arena is wanted (a match on a
+ * phone or on Low graphics; see `arenaOnly` in quality.ts), in place of
+ * WorldScenery and everything else in the open world.
+ */
+export function WorldBackdrop() {
+  return (
+    <group>
+      <Sky />
+      <Terrain />
+    </group>
+  );
+}
+
 /** Rover showroom pad in the Core. */
 export const SHOWROOM = { x: 26, z: -14 };
 
@@ -334,6 +347,9 @@ export function WorldScenery({ showroomRover, showroomLot }: { showroomRover: Re
   useFrame((_, dt) => {
     if (spin.current) spin.current.rotation.y += dt * 0.25;
   });
+  // Start the Exchange's item models downloading with the world. Here, not when this file is
+  // first read: a match that builds only the Arena (WorldBackdrop) must not fetch them at all.
+  useEffect(() => preloadCoreItems(), []);
   return (
     <group>
       <Sky />

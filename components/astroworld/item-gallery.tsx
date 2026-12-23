@@ -9,6 +9,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, useAnimations, useGLTF } from "@react-three/drei";
+import { leanTextures } from "./texture-budget";
 import { Html } from "./drei-html";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -54,7 +55,7 @@ type Entry = { key: string; title: string; sub: string; color: string; node: Rea
 
 /** A rigged character playing one of its clips, cycled by the buttons. */
 function AnimatedCharacter({ file, clip }: { file: string; clip: number }) {
-  const gltf = useGLTF(`/models/characters/${file}`, false, true);
+  const gltf = useGLTF(`/models/characters/${file}`, false, true, leanTextures);
   const scene = useMemo(() => {
     const s = cloneSkinned(gltf.scene);
     s.updateMatrixWorld(true); // pose the bones first (see character-body.tsx)

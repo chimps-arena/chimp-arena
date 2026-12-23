@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect } from "react";
+import { markStage } from "@/components/astroworld/load-report";
 import { useSession } from "@/components/session-provider";
 
 // While the game downloads. It already fills the window, like the game will,
@@ -23,6 +25,9 @@ const HubScene = dynamic(() => import("@/components/astroworld/hub-scene").then(
 
 export function AstroworldClient() {
   const { me, loading } = useSession();
+  // The visit's note starts here, before the game itself has downloaded: a phone that gives up
+  // during that download is then on record too.
+  useEffect(() => markStage("open"), []);
   // Wait for the session so we join once, under the player's handle, instead
   // of joining anonymously and then reconnecting when the name arrives.
   if (loading) return <Placeholder />;

@@ -15,6 +15,7 @@ import * as THREE from "three";
 import type { Placement } from "@chimp-arena/shared";
 import { ItemPedestal, productFor } from "./items";
 import { EnvModel, type EnvId, type Fit } from "./env-models";
+import { leanPicture } from "./texture-budget";
 import { MoltenFlow } from "./molten-flow";
 import { NameBoard } from "./name-board";
 import { CoreNeon } from "./core-neon";
@@ -532,7 +533,8 @@ const textures = new Map<string, Promise<THREE.Texture>>();
 function loadTexture(url: string): Promise<THREE.Texture> {
   let p = textures.get(url);
   if (!p) {
-    p = new THREE.TextureLoader().loadAsync(url).then((t) => {
+    // leanPicture: on Low graphics the art is shrunk to what a phone can hold (texture-budget.ts).
+    p = new THREE.TextureLoader().loadAsync(url).then(leanPicture).then((t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
       return t;

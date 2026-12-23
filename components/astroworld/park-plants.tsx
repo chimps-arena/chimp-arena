@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
+import { leanTextures } from "./texture-budget";
 import * as THREE from "three";
 
 export type PlantId = "park-tree" | "park-tree-tall" | "park-shrub";
@@ -12,7 +13,7 @@ const plantUrl = (id: PlantId) => `/models/env/${id}.glb`;
  * Clones share geometry and textures, so repeating a plant costs draw calls, not memory.
  */
 export function PlantModel({ id, height, yaw = 0, lean = 0 }: { id: PlantId; height: number; yaw?: number; lean?: number }) {
-  const { scene } = useGLTF(plantUrl(id), false, true);
+  const { scene } = useGLTF(plantUrl(id), false, true, leanTextures);
   const model = useMemo(() => {
     const inner = scene.clone(true);
     inner.traverse((o) => {
@@ -32,5 +33,5 @@ export function PlantModel({ id, height, yaw = 0, lean = 0 }: { id: PlantId; hei
 }
 
 export function preloadPlants(ids: PlantId[]) {
-  ids.forEach((id) => useGLTF.preload(plantUrl(id), false, true));
+  ids.forEach((id) => useGLTF.preload(plantUrl(id), false, true, leanTextures));
 }

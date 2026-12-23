@@ -11,6 +11,7 @@
 import { Suspense, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { leanTextures } from "./texture-budget";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "./model-error-boundary";
 
@@ -70,7 +71,7 @@ export function VehicleModel(props: { id: VehicleId; length?: number }) {
 }
 
 function VehicleModelInner({ id, length }: { id: VehicleId; length?: number }) {
-  const gltf = useGLTF(vehicleUrl(id), false, true);
+  const gltf = useGLTF(vehicleUrl(id), false, true, leanTextures);
   const info = VEHICLES[id];
   const size = length ?? info.length;
   const model = useMemo(() => {
@@ -93,7 +94,7 @@ function VehicleModelInner({ id, length }: { id: VehicleId; length?: number }) {
 }
 
 export function preloadVehicles(ids: VehicleId[]) {
-  for (const id of ids) useGLTF.preload(vehicleUrl(id), false, true);
+  for (const id of ids) useGLTF.preload(vehicleUrl(id), false, true, leanTextures);
 }
 
 /**

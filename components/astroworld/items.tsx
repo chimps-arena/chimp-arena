@@ -14,6 +14,7 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { leanTextures } from "./texture-budget";
 import { Html } from "./drei-html";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "./model-error-boundary";
@@ -96,7 +97,7 @@ export function productFor(type: string, propertyId: string): ItemId | null {
  */
 export function ItemModel({ id, size = 1, float = true }: { id: ItemId; size?: number; float?: boolean }) {
   // Meshopt-compressed: decoded locally, no third-party decoder download.
-  const gltf = useGLTF(url(id), false, true);
+  const gltf = useGLTF(url(id), false, true, leanTextures);
   const group = useRef<THREE.Group>(null);
   const model = useMemo(() => {
     const s = gltf.scene.clone(true);
@@ -126,7 +127,7 @@ export function ItemModel({ id, size = 1, float = true }: { id: ItemId; size?: n
 
 /** The Charged Crystal: pulsing violet charge, energy halo, orbiting sparks. */
 export function ChargedCrystal({ size = 1.6 }: { size?: number }) {
-  const gltf = useGLTF(url("crystal-charged"), false, true);
+  const gltf = useGLTF(url("crystal-charged"), false, true, leanTextures);
   const group = useRef<THREE.Group>(null);
   const halo = useRef<THREE.Mesh>(null);
   const sparks = useRef<THREE.Group>(null);
@@ -293,5 +294,5 @@ export function exchangeColliders(): [number, number, number, number][] {
 
 /** Warm the cache for the Core's items so they appear together. */
 export function preloadCoreItems() {
-  for (const id of [...EXCHANGE, "crystal-charged" as ItemId]) useGLTF.preload(url(id), false, true);
+  for (const id of [...EXCHANGE, "crystal-charged" as ItemId]) useGLTF.preload(url(id), false, true, leanTextures);
 }

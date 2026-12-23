@@ -16,15 +16,24 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { ArrowLeft, Compass, Swords, Volume2, VolumeX } from "lucide-react";
-import { ARENA_MATCH, TIER_COLOR, TIER_LABEL, type CharacterLook } from "@chimp-arena/shared";
+import { ARENA, ARENA_MATCH, TIER_COLOR, TIER_LABEL, type CharacterLook } from "@chimp-arena/shared";
 import { WalletConnect } from "@/components/wallet-connect";
 import { CareerPanel, CareerStrip } from "./career";
 import { FeedbackButton } from "./feedback";
 
-/** The camera while the front door is up: a slow circle above the Core, looking at the tower. */
-export function DoorCam() {
+/**
+ * The camera while the front door is up: a slow circle above the Core, looking at the tower.
+ * `arena`: above the Arena instead, where only the Arena is built (phones and Low graphics).
+ */
+export function DoorCam({ arena = false }: { arena?: boolean }) {
   useFrame(({ camera, clock }) => {
     const a = clock.elapsedTime * 0.045 + 0.6;
+    if (arena) {
+      const r = ARENA.radius + 34;
+      camera.position.set(ARENA.x + Math.sin(a) * r, 27, ARENA.z + Math.cos(a) * r);
+      camera.lookAt(ARENA.x, 5, ARENA.z);
+      return;
+    }
     camera.position.set(Math.sin(a) * 92, 30, Math.cos(a) * 92);
     camera.lookAt(0, 17, 0);
   });
@@ -45,6 +54,7 @@ export function FrontDoor({
   onPickChimp,
   onFeedback,
   paused,
+  note,
 }: {
   look: CharacterLook;
   /** The signed-in player's name, if any. */
@@ -58,6 +68,8 @@ export function FrontDoor({
   onFeedback: () => void;
   /** Something is open on top (the chimp picker, the feedback form): Enter is not "fight" then. */
   paused: boolean;
+  /** A line under the buttons, when there is something the player should know before going in. */
+  note?: string;
 }) {
   // Enter = fight, the default choice.
   useEffect(() => {
@@ -162,6 +174,7 @@ export function FrontDoor({
                 </span>
               </button>
             </div>
+            {note && <p className="mt-3 rounded-lg border border-amber-300/40 bg-black/50 px-3 py-2 text-[11px] leading-snug text-amber-100 short:mt-2 short:py-1.5">{note}</p>}
             <div className="mt-4 short:hidden">{chimp}</div>
             <p className="mt-4 text-[11px] leading-relaxed text-white/45 short:hidden">
               {touch ? "Left thumb moves, right thumb aims. Turn your phone sideways for a wider view." : "WASD to move, mouse to aim, click to fire. Best with headphones."} Free to play.

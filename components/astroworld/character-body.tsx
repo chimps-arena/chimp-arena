@@ -13,6 +13,7 @@
 import { createContext, Suspense, useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { leanTextures } from "./texture-budget";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { mapClips, resolveRole, type CharacterLook, type ClipRole } from "@chimp-arena/shared";
@@ -390,7 +391,7 @@ function posedBounds(url: string, scene: THREE.Object3D): THREE.Box3 {
 
 function GlbCharacter({ url, look, pose }: { url: string; look: CharacterLook; pose: () => PoseInput }) {
   // Meshopt-compressed models decode locally; no third-party decoder download.
-  const gltf = useGLTF(url, false, true);
+  const gltf = useGLTF(url, false, true, leanTextures);
   const outerRef = useRef<THREE.Group>(null);
   const tiltRef = useRef<THREE.Group>(null);
   const rifleRef = useRef<THREE.Group>(null);

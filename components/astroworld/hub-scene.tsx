@@ -68,7 +68,8 @@ import { CharacterBody, fetchModelIndex, ModelIndexContext, type ModelIndex } fr
 import { Building, type WorldProperty } from "./buildings";
 import { GameBloom, bloomAllowed } from "./bloom";
 import { ModelErrorBoundary } from "./model-error-boundary";
-import { DISTRICT_HALF, SHOWROOM, STATIC_COLLIDERS, WorldLighting, WorldScenery } from "./world";
+import { DISTRICT_HALF, SHOWROOM, STATIC_COLLIDERS, WorldBackdrop, WorldLighting, WorldScenery } from "./world";
+import { markStage, noteProblem, rememberSafe } from "./load-report";
 import { endTalk, npcPositions, Npcs, playerPosition, npcTalkStore, toggleTalk, trackPlayerForNpcs } from "./npcs";
 import { NpcHud, type NpcContext } from "./npc-dialog";
 import { registerProperties } from "./property-panel";
@@ -1340,6 +1341,14 @@ interface World3DProps {
   arenaMatch: boolean;
   /** The front door is up: nobody is in the world yet, the camera circles the Core. */
   door: boolean;
+  /**
+   * Build only the Arena, on bare ground under the sky: no city, ships, shops or walkers.
+   * For a match (and the start screen) on phones and Low graphics, where the whole world
+   * is more than the device can hold in memory (see `arenaOnly` in quality.ts).
+   */
+  arenaOnly: boolean;
+  /** The device took the graphics away (usually out of memory): nothing more will be drawn. */
+  onGraphicsLost: () => void;
 }
 
 /**
@@ -1429,6 +1438,8 @@ const World3D = memo(function World3D({
   getRespawn,
   arenaMatch,
   door,
+  arenaOnly,
+  onGraphicsLost,
 }: World3DProps) {
   const state = room?.state as HubState | undefined;
   const q = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer).settings;
@@ -1454,12 +1465,19 @@ const World3D = memo(function World3D({
         gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
         // Dev-only hooks for scripts/astroworld-snapshot.mjs (draw-call stats, perf experiments).
         if (QA_HOOKS) Object.assign(window, { __awGl: gl, __awScene: scene });
+        // A phone short of memory takes the graphics away before it closes the page.
+        // Say so (HubScene shows a way back in) instead of leaving a frozen picture.
+        gl.domElement.addEventListener("webglcontextlost", (e) => {
+          e.preventDefault();
+          noteProblem("graphics-lost", "webglcontextlost");
+          onGraphicsLost();
+        });
       }}
     >
       <color attach="background" args={["#120c2a"]} />
       <fog key={q.tier} attach="fog" args={["#3a2760", q.fog[0], q.fog[1]]} />
       <FrameGuard />
-      {door && <DoorCam />}
+      {door && <DoorCam arena={arenaOnly} />}
       {/* new models wait hidden until their shaders compile, instead of freezing the page */}
       <ShaderGate />
       {/* only the lamps nearest the camera are really lit; the number of lights never changes */}
@@ -1474,21 +1492,31 @@ const World3D = memo(function World3D({
       */}
       <ModelErrorBoundary fallback={null} what="3D world">
       <ModelIndexContext.Provider value={models}>
-      <WorldScenery showroomRover={SHOWROOM_ROVER} showroomLot={SHOWROOM_LOT} />
-      <PropertyField props={props} places={places} />
-      <Npcs props={props} places={places} />
-      {news && NEWS_SPOTS.map((spot) => <NewsKiosk key={spot.key} news={news} spot={spot} />)}
-      <SkyTraffic />
+      {arenaOnly ? (
+        <WorldBackdrop />
+      ) : (
+        <>
+          <WorldScenery showroomRover={SHOWROOM_ROVER} showroomLot={SHOWROOM_LOT} />
+          <PropertyField props={props} places={places} />
+          <Npcs props={props} places={places} />
+          {news && NEWS_SPOTS.map((spot) => <NewsKiosk key={spot.key} news={news} spot={spot} />)}
+          <SkyTraffic />
+        </>
+      )}
       <Arena />
       {arenaMatch && <ArenaMatchCover />}
       {/* state.players is undefined until the first sync from the server */}
       {arenaMatch && room && state?.players && !state.players.get(room.sessionId) && <SpectatorCam room={room} />}
-      <GrandPrix />
-      <ObjectiveTracker getMe={playerPosition} />
-      <Astroburger />
-      <Starports />
-      <Roadside />
-      <WildLandmarks />
+      {!arenaOnly && (
+        <>
+          <GrandPrix />
+          <ObjectiveTracker getMe={playerPosition} />
+          <Astroburger />
+          <Starports />
+          <Roadside />
+          <WildLandmarks />
+        </>
+      )}
       <Effects />
       {/* Halos on neon/lamps that opt in by going brighter than white (desktop only). */}
       <GameBloom />
@@ -2076,11 +2104,26 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   }, []);
   // The front door stays up until the player picks Fight or Explore.
   const [door, setDoor] = useState(true);
+  const graphics = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer).settings;
+  // Phones and Low graphics: a match, and the start screen before it, build only the Arena.
+  const arenaOnly = graphics.arenaOnly && (door || venue.where === "arena");
+  const [graphicsLost, setGraphicsLost] = useState(false);
+  const onGraphicsLost = useCallback(() => setGraphicsLost(true), []);
   const { status, room, ids, error, chat, stores, respawnSeq, getRespawn, retry, setJoinSkin } = useHubRoom(playerName, loggedIn, skin, venue, arenaFailed, !door);
   useEffect(() => {
     matchRoom.set(venue);
     return () => matchRoom.set(OPEN_WORLD);
   }, [venue]);
+  // How far this visit got, for the device's own account of it (load-report.ts).
+  useEffect(() => {
+    markStage("door", { tier: graphics.tier, safe: graphics.safe });
+  }, [graphics.tier, graphics.safe]);
+  useEffect(() => {
+    if (status !== "online" || !room) return;
+    markStage("joined");
+    const t = setTimeout(() => markStage("playing"), 20_000);
+    return () => clearTimeout(t);
+  }, [status, room]);
   useEffect(() => {
     if (!matchNote) return;
     const t = setTimeout(() => setMatchNote(""), 6000);
@@ -2116,6 +2159,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       if (touch && fullscreen.can && !fullscreen.on) fullscreen.toggle();
       if (fight) setVenue({ where: "arena", spectate: false, back: false });
       setDoor(false);
+      markStage(fight ? "fight" : "explore");
     },
     [touch, fullscreen],
   );
@@ -2356,6 +2400,8 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         getRespawn={getRespawn}
         arenaMatch={venue.where === "arena"}
         door={door}
+        arenaOnly={arenaOnly}
+        onGraphicsLost={onGraphicsLost}
       />
 
       {!door && <ArenaMatchHud room={status === "online" ? room : null} venue={venue} touch={touch} onFight={fightInArena} onWatch={watchArena} onLeave={leaveArena} />}
@@ -2473,6 +2519,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
           onPickChimp={openPicker}
           onFeedback={openFeedback}
           paused={picking || feedback}
+          note={graphics.safe ? "Lighter graphics are on: the game closed by itself on this device last time." : undefined}
         />
       )}
 
@@ -2491,6 +2538,26 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
           <div className="text-center">
             <div className="gh-title text-2xl tracking-[0.25em] text-violet-100 drop-shadow-[0_0_16px_rgba(181,123,255,0.8)]">Astroworld</div>
             <div className="mt-1 text-xs text-white/60">{venue.where === "arena" ? "Walking out into the Arena…" : "Landing in the Core…"}</div>
+          </div>
+        </div>
+      )}
+
+      {/* the device took the graphics away: nothing behind this is being drawn any more */}
+      {graphicsLost && (
+        <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/85 p-4">
+          <div className="gh-panel gh-panel-solid max-w-sm p-5 text-center text-sm text-white">
+            <div className="gh-title text-lg">The graphics stopped</div>
+            <p className="mt-2 text-white/70">Your device took the game&apos;s graphics away, usually because it ran short of memory. Reloading starts the game again on lighter settings.</p>
+            <button
+              type="button"
+              onClick={() => {
+                rememberSafe();
+                window.location.reload();
+              }}
+              className="gh-btn gh-gold mt-4"
+            >
+              Reload
+            </button>
           </div>
         </div>
       )}

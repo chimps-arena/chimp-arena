@@ -14,7 +14,17 @@
  * nearer fog, full lot detail only close by, lots hidden sooner, and hero
  * buildings only downloaded once you've actually been near them (phones,
  * iPhones especially, reload a page that uses too much memory).
+ *
+ * Low is also the memory diet. A phone browser closes a page that takes too
+ * much memory, and the open world unpacked is ~800 MB of textures:
+ *  - model textures are shrunk as they load (texture-budget.ts), and
+ *  - a match, and the start screen, build only the Arena (see `arenaOnly`),
+ *    not the city, ships and shops around it.
+ * If the game still closed by itself on the last visit (load-report.ts), this
+ * visit runs on the lightest settings of all, so nobody is stuck in a loop of
+ * a page that keeps closing.
  */
+import { closedUnexpectedly } from "./load-report";
 
 export type QualityChoice = "auto" | "high" | "low";
 export type QualityTier = "high" | "low";
@@ -33,6 +43,12 @@ export interface QualitySettings {
   lotHide: number;
   /** Hero buildings load only once you've been within lotDetail. */
   lazyHeroes: boolean;
+  /** Longest side of a model texture, in pixels; 0 = as the artists made them. */
+  textureMax: number;
+  /** In a match and behind the start screen, build only the Arena, not the world around it. */
+  arenaOnly: boolean;
+  /** The lightest settings, in use because the game closed by itself here before. */
+  safe: boolean;
 }
 
 const HIGH: QualitySettings = {
@@ -44,6 +60,9 @@ const HIGH: QualitySettings = {
   lotDetail: 150,
   lotHide: 520,
   lazyHeroes: false,
+  textureMax: 0,
+  arenaOnly: false,
+  safe: false,
 };
 
 const LOW: QualitySettings = {
@@ -55,6 +74,17 @@ const LOW: QualitySettings = {
   lotDetail: 90,
   lotHide: 360,
   lazyHeroes: true,
+  textureMax: 512,
+  arenaOnly: true,
+  safe: false,
+};
+
+/** After the game closed by itself on this device: Low, with smaller pictures still. */
+const SAFE: QualitySettings = {
+  ...LOW,
+  dpr: [0.6, 0.85],
+  textureMax: 256,
+  safe: true,
 };
 
 const KEY = "astroworld:quality:v1";
@@ -118,6 +148,8 @@ interface QualityState {
   autoReason: string;
   /** Auto dropped to low at runtime because the frame rate stayed poor. */
   autoDropped: boolean;
+  /** The game closed by itself on the last visit: lightest settings (unless High is picked by hand). */
+  safe: boolean;
   settings: QualitySettings;
 }
 
@@ -134,14 +166,15 @@ function readChoice(): QualityChoice {
   return "auto";
 }
 
-function resolve(choice: QualityChoice, autoReason: string, autoDropped: boolean): QualitySettings {
+function resolve(choice: QualityChoice, autoReason: string, autoDropped: boolean, safe: boolean): QualitySettings {
   if (choice === "high") return HIGH;
-  if (choice === "low") return LOW;
-  return autoReason || autoDropped ? LOW : HIGH;
+  // Lightest only where Low already applies: a strong PC whose browser was closed some other way keeps High.
+  if (choice === "low" || autoReason || autoDropped) return safe ? SAFE : LOW;
+  return HIGH;
 }
 
 let state: QualityState | null = null;
-const SERVER: QualityState = { choice: "auto", autoReason: "", autoDropped: false, settings: HIGH };
+const SERVER: QualityState = { choice: "auto", autoReason: "", autoDropped: false, safe: false, settings: HIGH };
 const subs = new Set<() => void>();
 
 function get(): QualityState {
@@ -150,13 +183,14 @@ function get(): QualityState {
     const choice = readChoice();
     const autoReason = detectLow();
     const autoDropped = readDropped();
-    state = { choice, autoReason, autoDropped, settings: resolve(choice, autoReason, autoDropped) };
+    const safe = closedUnexpectedly();
+    state = { choice, autoReason, autoDropped, safe, settings: resolve(choice, autoReason, autoDropped, safe) };
   }
   return state;
 }
 
 function set(next: Omit<QualityState, "settings">) {
-  state = { ...next, settings: resolve(next.choice, next.autoReason, next.autoDropped) };
+  state = { ...next, settings: resolve(next.choice, next.autoReason, next.autoDropped, next.safe) };
   subs.forEach((cb) => cb());
 }
 

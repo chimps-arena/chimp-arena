@@ -42,12 +42,14 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
-  const message = text(body.message, MESSAGE.max);
+  // "[auto]" marks the game's own reports; a person's message never starts with it.
+  const message = text(body.message, MESSAGE.max)?.replace(/^(\[auto\]\s*)+/i, "") ?? null;
   if (!message || message.length < MESSAGE.min) return NextResponse.json({ error: "Write a few words first." }, { status: 400 });
 
   const db = supabaseAdmin();
   const since = new Date(Date.now() - BURST_WINDOW_MS).toISOString();
-  const { count, error: countError } = await db.from("beta_feedback").select("id", { count: "exact", head: true }).gte("created_at", since);
+  // The game's own automatic reports (app/api/astroworld/trace) share the table and are counted there, not here.
+  const { count, error: countError } = await db.from("beta_feedback").select("id", { count: "exact", head: true }).gte("created_at", since).not("message", "like", "[auto]%");
   // The table is not there: this deployment has not had migration 0049. (A count that fails comes back
   // with no number, and not always with an error.)
   if (countError || count === null) return NextResponse.json({ error: "Feedback is not switched on here yet." }, { status: 503 });
