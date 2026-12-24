@@ -14,8 +14,9 @@ import { CrownMark } from "@/components/glyphs";
 import { CopyContractAddress } from "@/components/social-links";
 import { BUY_CHIMP_URL } from "@/lib/links";
 
-const LINKS = [
-  { href: "/astroworld", label: "Play Astroworld" },
+/** `live` marks the game: a green lamp beside it, so it stands out from the pages. */
+const LINKS: { href: string; label: string; live?: boolean }[] = [
+  { href: "/astroworld", label: "Play Astroworld", live: true },
   { href: "/dashboard", label: "Mission Control" },
   { href: "/leaderboard", label: "Leaderboards" },
   { href: "/crews", label: "Crews" },
@@ -195,10 +196,10 @@ export function NavBar() {
                 key={l.href}
                 href={l.href}
                 className={`hud-label relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2.5 transition-colors ${
-                  active ? "!text-[color:var(--hud-amber)]" : "hover:!text-foreground"
+                  active ? "!text-[color:var(--hud-amber)]" : l.live ? "!text-foreground hover:!text-[color:var(--hud-amber)]" : "hover:!text-foreground"
                 }`}
               >
-                {active && <Lamp color="var(--hud-amber)" />}
+                {active ? <Lamp color="var(--hud-amber)" /> : l.live && <Lamp color="var(--good)" live />}
                 {l.label}
                 {active && (
                   <span
@@ -224,7 +225,7 @@ export function NavBar() {
                   key={l.href}
                   href={l.href}
                   className={`hud-label flex items-center gap-2 px-3 py-2.5 ${
-                    active ? "!text-[color:var(--hud-amber)]" : ""
+                    active ? "!text-[color:var(--hud-amber)]" : l.live ? "!text-foreground" : ""
                   }`}
                   style={
                     active
@@ -235,7 +236,7 @@ export function NavBar() {
                       : undefined
                   }
                 >
-                  {active && <Lamp color="var(--hud-amber)" />}
+                  {active ? <Lamp color="var(--hud-amber)" /> : l.live && <Lamp color="var(--good)" live />}
                   {l.label}
                 </Link>
               );

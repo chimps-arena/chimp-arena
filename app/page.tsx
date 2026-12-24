@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Compass, Gem, Hammer, Coins, Trophy, type LucideIcon } from "lucide-react";
+import { Compass, Gem, Hammer, Coins, Play, Trophy, type LucideIcon } from "lucide-react";
 import { WalletConnect } from "@/components/wallet-connect";
 import { GuestButton } from "@/components/guest-button";
 import { ChimpTicker } from "@/components/chimp-ticker";
@@ -8,6 +8,8 @@ import { Reveal } from "@/components/reveal";
 import { CrewMark, CrownMark } from "@/components/glyphs";
 import { Lamp, SectionHeader, tint } from "@/components/hud";
 import { CREWS } from "@/lib/game/config";
+import { AstroworldBand } from "@/components/home/astroworld-band";
+import { Drift } from "@/components/home/drift";
 import { HomeRedirect } from "@/components/home/home-redirect";
 import { ProofStrip } from "@/components/home/proof-strip";
 import { RosterPicker } from "@/components/home/roster-picker";
@@ -17,17 +19,21 @@ import { WhereWereGoing } from "@/components/home/where-were-going";
 // The roster reads the live art list; refresh it hourly (same as /mint).
 export const revalidate = 3600;
 
-/** The three characters across the hero, left to right. */
+/**
+ * The three characters across the hero, left to right: one from each tier,
+ * the One of One in the middle. Each is a picture of the character's game
+ * model (scripts/make-chimp-renders.mjs, the HERO list) standing in front of
+ * its own NFT art, which is blurred into a backdrop.
+ */
 const CAST = [
-  { src: "/home/alena.webp", name: "Alena The Wrench", pos: "50% 22%" },
-  { src: "/home/deezy.webp", name: "Deezy Chimp", pos: "52% 20%" },
-  { src: "/home/aria.webp", name: "Aria", pos: "40% 12%" },
+  { id: "rare-deezy-chimp", name: "Deezy Chimp", tier: "Rare", color: "var(--accent-3)", art: "/nft-thumbs/6S4XxUpmuXYEviZart1YqsxuHnHvejhuV4ryHXPuvNkj.webp" },
+  { id: "chimp-1of1-kill-boy-tommy", name: "Kill Boy Tommy", tier: "One of One", color: "var(--gold)", art: "/nft-thumbs/6G2rCTRKFj8NNLSV5oGXKwUQqRoS6RbpNBh9rXRHH5XP.webp", lead: true },
+  { id: "std-alena-the-wrench", name: "Alena The Wrench", tier: "Common", color: "var(--neon)", art: "/nft-thumbs/8cTQfRdtSVBovdjRikCVPmH14GJb9BKQQkfpUpZxWoT3.webp" },
 ];
 
 /**
  * The five things you do in Astrochimpz. A pillar links only to something a
- * visitor can use today; Explore (Astroworld) is still being built, so it
- * says so and goes nowhere yet.
+ * visitor can use today.
  */
 const PILLARS: {
   title: string;
@@ -41,6 +47,7 @@ const PILLARS: {
   {
     title: "Explore",
     blurb: "Astroworld: a live 3D world to walk as your Astrochimp.",
+    href: "/astroworld",
     art: "/home/tommy.webp",
     pos: "50% 20%",
     icon: Compass,
@@ -92,28 +99,34 @@ export default async function Home() {
       <HomeRedirect />
 
       {/* ---------- hero: the cast on the left, the lockup on the right ---------- */}
-      <section className="hero-floor relative -mt-2 grid items-center gap-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-6">
-        <div className="slant-glow min-w-0">
-          <div className="slant-row slant-enter h-[15.5rem] [--s:18px] sm:h-[24rem] sm:[--s:34px] lg:h-[31rem]">
-            {CAST.map((c, i) => (
-              <div key={c.name} className="slant slant-shine" style={{ ...tint(i === 1 ? "var(--gold)" : "var(--neon)"), "--i": i } as React.CSSProperties}>
+      <section className="hero-floor relative -mt-2 grid items-center gap-10 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-6">
+        <Drift className="cast mt-10 h-[17rem] min-w-0 [--s:16px] sm:mt-12 sm:h-[25rem] sm:[--s:30px] lg:mt-8 lg:h-[31rem]">
+          {CAST.map((c, i) => (
+            <div key={c.id} className="cast-slot" data-lead={c.lead ? "" : undefined} style={{ ...tint(c.color), "--i": i } as React.CSSProperties}>
+              <div className="cast-frame">
+                <div className="slant slant-shine">
+                  <Image src={c.art} alt="" fill sizes="(min-width: 1024px) 14rem, 34vw" className="cast-backdrop" />
+                  <span className="cast-haze" />
+                </div>
+              </div>
+              <div className="cast-figure">
                 <Image
-                  src={c.src}
-                  alt={c.name}
-                  fill
-                  priority
-                  sizes="(min-width: 1024px) 22vw, 40vw"
-                  className="panel-art panel-drift"
-                  style={{ objectPosition: c.pos }}
-                />
-                <div
-                  className="absolute inset-x-0 bottom-0 z-[1] h-1/4"
-                  style={{ background: "linear-gradient(180deg, transparent, color-mix(in srgb, var(--background) 80%, transparent))" }}
+                  src={`/chimps/hero/${c.id}.webp`}
+                  alt={`${c.name}, as a 3D character in Astroworld`}
+                  width={960}
+                  height={1440}
+                  sizes="(min-width: 1024px) 23rem, (min-width: 640px) 17rem, 12rem"
+                  loading="eager"
+                  fetchPriority={c.lead ? "high" : "auto"}
                 />
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="cast-plate">
+                <span className="cast-plate-tier">{c.tier}</span>
+                <span className="cast-plate-name">{c.name}</span>
+              </div>
+            </div>
+          ))}
+        </Drift>
 
         <div className="flex min-w-0 flex-col items-center gap-4 text-center lg:items-start lg:text-left">
           <span className="hud-label flex items-center gap-2">
@@ -137,15 +150,27 @@ export default async function Home() {
           <p className="max-w-prose text-muted">
             Play daily. Earn XP. Lift your crew. Powered by <span className="text-foreground">$CHIMP</span>.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-            <WalletConnect redirectTo="/dashboard" className="max-lg:[&>div]:justify-center" />
-            <GuestButton redirectTo="/dashboard" />
+
+          {/* the game first; signing in for missions and XP beside it */}
+          <div className="flex flex-col items-center gap-2 lg:items-start">
+            <span className="cta-glow">
+              <Link href="/astroworld" className="hud-btn hud-btn-xl">
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" /> Play Astroworld
+              </Link>
+            </span>
+            <span className="hud-label">Beta · free to play · no wallet needed</span>
           </div>
+          <WalletConnect redirectTo="/dashboard" quiet beside={<GuestButton redirectTo="/dashboard" />} className="max-lg:[&>div]:justify-center" />
         </div>
       </section>
 
       <Reveal>
         <ChimpTicker />
+      </Reveal>
+
+      {/* ---------- the game, shown ---------- */}
+      <Reveal>
+        <AstroworldBand />
       </Reveal>
 
       {/* ---------- the five pillars ---------- */}
@@ -170,7 +195,7 @@ export default async function Home() {
                     </span>
                     <span className="pillar-blurb text-sm text-muted">{p.blurb}</span>
                     <span className="hud-label" style={{ color: p.href ? "var(--gold)" : "var(--neon)" }}>
-                      {p.href ? "Open ▸" : "Coming soon"}
+                      {p.href === "/astroworld" ? "Play now ▸" : p.href ? "Open ▸" : "Coming soon"}
                     </span>
                   </span>
                 </>

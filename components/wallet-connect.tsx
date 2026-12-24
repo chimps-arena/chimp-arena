@@ -40,6 +40,8 @@ export function WalletConnect({
   className = "",
   label = "Connect Wallet",
   compact = false,
+  quiet = false,
+  beside,
 }: {
   redirectTo?: string;
   className?: string;
@@ -47,6 +49,10 @@ export function WalletConnect({
   /** For the header: just the button. Help text is left out, and the wallet
    *  list or an error opens as a small panel under the button. */
   compact?: boolean;
+  /** Outlined, not gold: for a page whose main button is something else. */
+  quiet?: boolean;
+  /** Something to sit on the button's row, ahead of the help text (the homepage's guest button). */
+  beside?: React.ReactNode;
 }) {
   const { refresh } = useSession();
   const router = useRouter();
@@ -162,18 +168,21 @@ export function WalletConnect({
           ? "Verifying…"
           : label;
 
+  const tone = quiet ? "btn-neon" : "btn-primary";
+
   // Phone browser with no wallet inside it: reopen this page in a wallet
   // app's own browser, where the wallet is available.
   if (wallets.length === 0 && mobile) {
     return (
       <div className={className}>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-primary" onClick={openInPhantomBrowser}>
+          <button className={`btn ${tone}`} onClick={openInPhantomBrowser}>
             Open in Phantom
           </button>
-          <button className="btn btn-primary" onClick={openInSolflareBrowser}>
+          <button className={`btn ${tone}`} onClick={openInSolflareBrowser}>
             Open in Solflare
           </button>
+          {beside}
         </div>
         <p className="mt-2 text-xs text-muted">
           Reopens this page inside the wallet app, then connect there. Using Jupiter or another wallet? Open
@@ -185,26 +194,37 @@ export function WalletConnect({
 
   const showExtras = !compact || (!busy && (picking !== null || offerTx)) || error !== null;
 
+  const mainButton = (
+    <button
+      className={`btn ${tone} ${compact ? "!px-4 !py-2 !text-[0.72rem]" : beside ? "" : "w-full sm:w-auto"}`}
+      disabled={busy}
+      aria-expanded={wallets.length > 1 ? picking !== null : undefined}
+      onClick={() => {
+        if (wallets.length === 0) {
+          setStatus("error");
+          setError(
+            "No wallet detected on this page. Open chrome://extensions, make sure Phantom, Solflare or Jupiter is enabled with site access 'On all sites', unlock it, then reload. (Not an incognito window.)",
+          );
+          return;
+        }
+        begin("message");
+      }}
+    >
+      {busy && <Spinner />}
+      {text}
+    </button>
+  );
+
   return (
     <div className={`${compact ? "relative " : ""}${className}`}>
-      <button
-        className={`btn btn-primary ${compact ? "!px-4 !py-2 !text-[0.72rem]" : "w-full sm:w-auto"}`}
-        disabled={busy}
-        aria-expanded={wallets.length > 1 ? picking !== null : undefined}
-        onClick={() => {
-          if (wallets.length === 0) {
-            setStatus("error");
-            setError(
-              "No wallet detected on this page. Open chrome://extensions, make sure Phantom, Solflare or Jupiter is enabled with site access 'On all sites', unlock it, then reload. (Not an incognito window.)",
-            );
-            return;
-          }
-          begin("message");
-        }}
-      >
-        {busy && <Spinner />}
-        {text}
-      </button>
+      {beside ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {mainButton}
+          {beside}
+        </div>
+      ) : (
+        mainButton
+      )}
       {showExtras && (
       <div className={compact ? "hud-panel absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] p-3 pt-1 text-left" : undefined}>
       {!busy && picking && wallets.length > 1 && (

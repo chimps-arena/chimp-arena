@@ -27,6 +27,7 @@ const ROADMAP: { stage: Stage; title: string; items: { name: string; blurb: stri
     stage: "Live",
     title: "Play today",
     items: [
+      { name: "Astroworld beta", blurb: "A live multiplayer 3D world. Fight in the Arena and walk the Core as your Astrochimp.", href: "/astroworld" },
       { name: "$CHIMP on Solana", blurb: "Fixed supply, liquidity locked for good.", href: "/whitepaper" },
       { name: "Daily missions + crews", blurb: "Mini-games for XP that lift your crew up the board.", href: "/missions" },
       { name: "Astrochimp NFTs", blurb: "47 characters across Common, Rare and One of One.", href: "/mint" },
@@ -37,7 +38,6 @@ const ROADMAP: { stage: Stage; title: string; items: { name: string; blurb: stri
     stage: "Building",
     title: "In the works now",
     items: [
-      { name: "Astroworld", blurb: "A live multiplayer 3D world. Walk it as your Astrochimp, with other players, in real time." },
       { name: "Your property, in 3D", blurb: "The plots you own stand in Astroworld where everyone can see them." },
       { name: "Mining", blurb: "Dig for Gold, Palladium, Cobalt and Void Crystal in the world." },
     ],
@@ -136,9 +136,9 @@ function LaunchSignup() {
       style={tint("var(--accent-3)")}
     >
       <div className="min-w-0">
-        <div className="font-bold uppercase tracking-wider">Be there when Astroworld opens</div>
+        <div className="font-bold uppercase tracking-wider">Get Astroworld news first</div>
         <p className="mt-1 text-sm text-muted">
-          Launch news only. No spam (<Link href="/legal#privacy" className="underline">privacy</Link>).
+          Beta news and launch dates only. No spam (<Link href="/legal#privacy" className="underline">privacy</Link>).
         </p>
       </div>
 
@@ -160,7 +160,7 @@ function LaunchSignup() {
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="hud-well min-w-0 flex-1 px-3 py-2 text-sm md:w-64"
+              className="hud-well w-full min-w-0 flex-1 px-3 py-2 text-sm sm:w-auto md:w-64"
             />
             {/* honeypot: hidden from people and screen readers, bots fill it */}
             <input
