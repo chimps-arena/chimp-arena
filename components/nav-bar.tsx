@@ -15,6 +15,7 @@ import { CopyContractAddress } from "@/components/social-links";
 import { BUY_CHIMP_URL } from "@/lib/links";
 
 const LINKS = [
+  { href: "/astroworld", label: "Play Astroworld" },
   { href: "/dashboard", label: "Mission Control" },
   { href: "/leaderboard", label: "Leaderboards" },
   { href: "/crews", label: "Crews" },

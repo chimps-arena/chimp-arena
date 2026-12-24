@@ -43,10 +43,10 @@ export function assertPublicEnv() {
 /* ----- Server-only secrets ----- */
 
 /**
- * Each secret is checked when it is read, not all at once: a page that only
- * needs the database must not fail because the mint signing key is absent.
- * Preview deployments deliberately have no mint key, and every one of them
- * used to fail its build at /mint for that reason.
+ * Each secret is validated when it's read, not all at once: a page that only
+ * needs the database doesn't fail because the mint-signing key is absent.
+ * That matters for Vercel Preview builds, which deliberately don't get the
+ * real mint key - anything that actually signs a mint still throws loudly.
  */
 export function serverEnv() {
   return {

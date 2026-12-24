@@ -1,0 +1,28 @@
+[
+  {
+    "note": "Story Room: lower back wall, the duplicate stools Meshy put behind the building, and anything inside the room",
+    "min": [
+      -5.2,
+      0.12,
+      -5.4
+    ],
+    "max": [
+      5.2,
+      3.45,
+      -1
+    ]
+  },
+  {
+    "note": "Story Room door, left wall",
+    "min": [
+      -6.1,
+      0.1,
+      -2.7
+    ],
+    "max": [
+      -5,
+      2.5,
+      -1.1
+    ]
+  }
+]

@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Astroworld on a touch screen (the game root sets data-touch): `touchui:` styles
+   apply only then, e.g. `touchui:hidden` for keyboard hints. */
+@custom-variant touchui (&:where([data-touch="true"] *));
+/* A screen too short for a tall column: a phone held sideways. */
+@custom-variant short (@media (max-height: 520px));
+
 :root {
   /* deep space base, violet-black (brand look: purple and gold neon) */
   --background: #06030e;
@@ -1027,3 +1033,205 @@ a.pillar:focus-visible {
   color: var(--accent-2) !important;
 }
 } /* end @layer components */
+
+/* ---------- Astroworld game HUD ----------
+   The in-game overlay in the brand look: violet glass with a neon edge, gold
+   for the action that matters. No backdrop blur - it sits over the 3D canvas
+   and blur costs frames on weak phones. Colours carry fallbacks so this works
+   with or without the site's --neon / --gold tokens. */
+@layer components {
+.gh-panel {
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--neon, #b57bff) 50%, transparent);
+  background-image: linear-gradient(180deg, rgba(44, 24, 92, 0.8), rgba(10, 6, 24, 0.84));
+  box-shadow:
+    0 0 18px -8px var(--neon, #b57bff),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  color: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--neon, #b57bff) 55%, transparent) transparent;
+}
+.gh-panel-solid {
+  background-image: linear-gradient(180deg, #1c1140, #0c0720);
+  box-shadow:
+    0 0 40px -10px var(--neon, #b57bff),
+    0 20px 50px -20px #000;
+}
+.gh-btn {
+  --c: #e9ddff;
+  --e: var(--neon, #b57bff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.15rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--e) 60%, transparent);
+  background-image: linear-gradient(180deg, rgba(44, 24, 92, 0.85), rgba(10, 6, 24, 0.88));
+  color: var(--c);
+  font-family: var(--font-hud), var(--font-sans), sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+  cursor: pointer;
+}
+.gh-btn:hover:not(:disabled) {
+  border-color: var(--e);
+  box-shadow: 0 0 16px -4px var(--e);
+}
+.gh-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.gh-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.gh-gold {
+  --c: var(--gold, #ffc53d);
+  --e: var(--gold, #ffc53d);
+}
+/* electric: a live current runs along the top edge of every panel, titles
+   glow, and the gold button breathes. Small elements only, so it costs the
+   3D canvas nothing. */
+@keyframes gh-current {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes gh-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 16px -6px var(--gold, #ffc53d);
+  }
+  50% {
+    box-shadow: 0 0 30px -4px var(--gold, #ffc53d);
+  }
+}
+@keyframes gh-flicker {
+  0%,
+  91%,
+  95%,
+  100% {
+    opacity: 1;
+  }
+  93% {
+    opacity: 0.72;
+  }
+}
+.gh-panel {
+  position: relative;
+}
+.gh-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0.6rem;
+  right: 0.6rem;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--neon, #b57bff) 20%,
+    #fff 30%,
+    var(--gold, #ffc53d) 40%,
+    transparent 55%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  filter: drop-shadow(0 0 5px var(--neon, #b57bff));
+  animation: gh-current 3.2s linear infinite;
+}
+.gh-title {
+  text-shadow:
+    0 0 14px color-mix(in srgb, var(--neon, #b57bff) 85%, transparent),
+    0 2px 0 rgba(44, 18, 96, 0.9);
+  animation: gh-flicker 5.5s linear infinite;
+}
+.gh-num {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--neon, #b57bff) 70%, transparent);
+}
+.gh-btn:hover:not(:disabled) {
+  box-shadow:
+    0 0 18px -3px var(--e),
+    inset 0 0 12px -6px var(--e);
+  text-shadow: 0 0 8px var(--e);
+}
+.gh-cta {
+  animation: gh-breathe 2.4s ease-in-out infinite;
+}
+.gh-cta:hover:not(:disabled) {
+  text-shadow: none;
+  filter: brightness(1.08);
+}
+.gh-card-on {
+  animation: gh-breathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-panel::before,
+  .gh-title,
+  .gh-cta,
+  .gh-card-on {
+    animation: none;
+  }
+}
+/* gold-edged panel: something to act on (a talk prompt, a deal, a result) */
+.gh-edge-gold {
+  border-color: color-mix(in srgb, var(--gold, #ffc53d) 60%, transparent);
+  box-shadow:
+    0 0 26px -10px var(--gold, #ffc53d),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+/* the one solid gold button on a screen */
+.gh-cta {
+  --e: var(--gold, #ffc53d);
+  border-color: #ffe08a;
+  background-image: linear-gradient(180deg, #ffe08a, var(--gold, #ffc53d) 55%, #f0a916);
+  color: #1a0f00;
+  box-shadow: 0 0 20px -6px var(--gold, #ffc53d);
+}
+.gh-label {
+  font-family: var(--font-hud), var(--font-sans), sans-serif;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+}
+.gh-title {
+  font-family: var(--font-hud), var(--font-sans), sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+}
+.gh-num {
+  font-family: var(--font-hud), var(--font-sans), sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.gh-card {
+  border-radius: 0.55rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  transition: border-color 0.15s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+.gh-card:hover {
+  border-color: var(--neon, #b57bff);
+  transform: translateY(-2px);
+}
+.gh-card-on {
+  border-color: var(--gold, #ffc53d);
+  box-shadow:
+    0 0 0 1px var(--gold, #ffc53d),
+    0 0 20px -4px var(--gold, #ffc53d);
+}
+}

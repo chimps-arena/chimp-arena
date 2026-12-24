@@ -10,6 +10,19 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
   },
+  // The game's models and pictures live in /public, where the default is "ask the server every
+  // time": a returning player's phone re-checked every model before each match could start.
+  // These files only change with a deploy, so the browser may keep them for a day, and for a
+  // week after that use its copy at once while it fetches a newer one in the background.
+  // (Not the model list, /models/characters/index.json, or the news feed: those stay fresh.)
+  headers() {
+    const keep = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+    return [
+      { source: "/models/:file(.*\\.glb)", headers: keep },
+      { source: "/astroworld/faces/:file*", headers: keep },
+      { source: "/nft-thumbs/:file*", headers: keep },
+    ];
+  },
 };
 
 export default nextConfig;
