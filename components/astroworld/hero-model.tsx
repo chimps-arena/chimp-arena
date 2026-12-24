@@ -10,7 +10,7 @@
  */
 import { useMemo } from "react";
 import { useGLTF } from "@react-three/drei";
-import { leanTextures } from "./texture-budget";
+import { leanTextures, modelFile } from "./texture-budget";
 import * as THREE from "three";
 
 /**
@@ -18,7 +18,7 @@ import * as THREE from "three";
  * `span`: "x" scales the model's width to `width`; "max" scales its longer side (x or z), for deep buildings.
  */
 export function HeroModel({ url, width = 12, tone = 0.88, span = "x" }: { url: string; width?: number; tone?: number; span?: "x" | "max" }) {
-  const { scene } = useGLTF(url, false, true, leanTextures);
+  const { scene } = useGLTF(modelFile(url), false, true, leanTextures);
   const model = useMemo(() => {
     const s = scene.clone(true);
     const box = new THREE.Box3().setFromObject(s);

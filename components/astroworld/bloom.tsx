@@ -8,6 +8,10 @@
  * using toneMapped={false} materials with colours pushed above 1 (see neon()
  * in neon-cantina.tsx). Takes over rendering (useFrame priority 1).
  *
+ * With or without the glow, this file is what draws each frame (GameBloom), so
+ * it is also where drawing slows down behind a loading screen (drawThisFrame in
+ * scene-ready.ts).
+ *
  * The composer is created and disposed in one effect: React's development
  * double-mount would otherwise leave the frame loop holding a disposed one
  * (black screen).
@@ -20,6 +24,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { qualityStore } from "./quality";
+import { drawThisFrame } from "./scene-ready";
 
 /**
  * The game's glow: High graphics only. Phones, tablets and Low graphics skip
@@ -49,7 +54,15 @@ export function GameBloom() {
   // GPUs: see quality.ts) skips it too, and it follows a High/Low switch live.
   const [allowed] = useState(bloomAllowed);
   const q = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer);
-  return allowed && q.settings.bloom ? <Bloom /> : null;
+  return allowed && q.settings.bloom ? <Bloom /> : <Plain />;
+}
+
+/** No glow: the frame as fiber itself would draw it, except behind a loading screen. */
+function Plain() {
+  useFrame(({ gl, scene, camera }) => {
+    if (drawThisFrame()) gl.render(scene, camera);
+  }, 1);
+  return null;
 }
 
 export function Bloom({ strength = 0.55, radius = 0.4, threshold = 1 }: { strength?: number; radius?: number; threshold?: number }) {
@@ -88,6 +101,7 @@ export function Bloom({ strength = 0.55, radius = 0.4, threshold = 1 }: { streng
   }, [gl, size]);
 
   useFrame((_, dt) => {
+    if (!drawThisFrame()) return;
     const c = composer.current;
     if (!c) return gl.render(scene, camera);
     if (c.readBuffer.width !== Math.floor(size.width * gl.getPixelRatio())) {

@@ -14,6 +14,8 @@ import * as THREE from "three";
 import { STARPORTS, type Cover, type Starport } from "@chimp-arena/shared";
 import { endTalk, npcSpec, registerInteractable, type NpcSpec } from "./npcs";
 import { VehicleModel, VEHICLES, type ShipId } from "./vehicles";
+import { Nearby } from "./nearby";
+import { quality } from "./quality";
 
 /** The ship waiting at each starport. */
 const PORT_SHIP: Record<string, ShipId> = { core: "ship-agena" };
@@ -54,9 +56,11 @@ function StarportPad({ port }: { port: Starport }) {
         <ringGeometry args={[3.2, 3.5, 32]} />
       </mesh>
       <group position={[0, 0.25, 0]}>
-        <Suspense fallback={null}>
-          <VehicleModel id={ship} length={Math.min(VEHICLES[ship].length, 18)} />
-        </Suspense>
+        <Nearby within={quality().lotHide}>
+          <Suspense fallback={null}>
+            <VehicleModel id={ship} length={Math.min(VEHICLES[ship].length, 18)} />
+          </Suspense>
+        </Nearby>
       </group>
       <pointLight position={[0, 8, 0]} color="#22d3ee" intensity={30} distance={22} />
       <Html position={[0, 9.5, 0]} center distanceFactor={18} style={{ pointerEvents: "none" }}>
@@ -127,14 +131,16 @@ export function TravelPanel({ portKey, onTravel }: { portKey: string; onTravel: 
 }
 
 /** Full-screen flight cut-scene while you travel. */
-export function FlightOverlay({ to, since }: { to: string; since: number }) {
-  const t = since / 2600;
-  if (t >= 1) return null;
-  const opacity = t < 0.15 ? t / 0.15 : t > 0.8 ? (1 - t) / 0.2 : 1;
+/**
+ * The flight cut-scene. It stays in the page and fades in and out; the HUD decides how long it
+ * is `up`: the length of the flight, and on a streamed world until the place you land in is built.
+ */
+export function FlightOverlay({ to, up }: { to: string; up: boolean }) {
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center"
-      style={{ opacity, background: "radial-gradient(ellipse at center, #2a1458 0%, #0a0618 70%)" }}
+      aria-hidden={!up}
+      className={`pointer-events-none absolute inset-0 z-50 flex items-center justify-center transition-opacity duration-500 ${up ? "opacity-100" : "opacity-0"}`}
+      style={{ background: "radial-gradient(ellipse at center, #2a1458 0%, #0a0618 70%)" }}
     >
       <div className="text-center text-white">
         <div className="text-xs uppercase tracking-[0.4em] text-violet-300">In flight</div>

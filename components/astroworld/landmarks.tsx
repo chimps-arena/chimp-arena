@@ -15,10 +15,12 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CRYSTALS, groundHeight, LANDMARKS, WRECK, type Landmark } from "@chimp-arena/shared";
-import { EnvModel } from "./env-models";
+import { EnvModel, preloadEnv } from "./env-models";
 import { NearLabel } from "./items";
 import { VehicleModel } from "./vehicles";
 import { ModelErrorBoundary } from "./model-error-boundary";
+import { Nearby } from "./nearby";
+import { quality } from "./quality";
 
 /* ------------------------------ shared bits ------------------------------ */
 
@@ -182,6 +184,10 @@ function flicker(s: THREE.Sprite | null, m: THREE.SpriteMaterial, t: number) {
 /* ------------------------------ survey station ------------------------------ */
 
 function SurveyStation() {
+  // All five asked for together. Left to the models themselves they arrive one after another:
+  // each waits for the one before it in this list, and the last was still on its way when
+  // everything else in the Core had landed.
+  preloadEnv(["outpost", "tall-comms-tower", "cargo-box", "fuel-tank-3", "solar-panel-1"]);
   return (
     <group rotation={[0, 0.5, 0]}>
       <EnvModel id="outpost" size={11} />
@@ -264,9 +270,12 @@ function LandmarkSite({ l }: { l: Landmark }) {
   }, [l.x, l.z]);
   return (
     <group position={[l.x, y, l.z]}>
-      <ModelErrorBoundary fallback={null} what={`landmark (${l.id})`}>
-        {l.id === "wreck" ? <Wreck /> : l.id === "survey" ? <SurveyStation /> : <CrystalGarden />}
-      </ModelErrorBoundary>
+      {/* the beam marks the place from anywhere; what stands there is built once it is within the fog */}
+      <Nearby within={quality().fog[1]}>
+        <ModelErrorBoundary fallback={null} what={`landmark (${l.id})`}>
+          {l.id === "wreck" ? <Wreck /> : l.id === "survey" ? <SurveyStation /> : <CrystalGarden />}
+        </ModelErrorBoundary>
+      </Nearby>
       <Beam color={l.beam} />
       <NearLabel title={l.name} sub={l.blurb} color={l.beam} y={l.id === "survey" ? 12 : l.id === "wreck" ? 20 : 25} within={60} />
     </group>

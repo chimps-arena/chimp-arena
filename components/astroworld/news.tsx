@@ -16,6 +16,10 @@ import { useTouchMode } from "./input-mode";
 import * as THREE from "three";
 import { DISTRICTS, LOT_SPACING } from "@chimp-arena/shared";
 import { endTalk, registerInteractable, type NpcSpec } from "./npcs";
+import { Nearby } from "./nearby";
+import { quality } from "./quality";
+import { useSceneCalm } from "./scene-ready";
+import { leanPicture, pictureFile } from "./texture-budget";
 
 const NEWS_DIR = "/astroworld/news/";
 
@@ -141,26 +145,73 @@ function useVideoTexture(src: string | undefined) {
   return tex;
 }
 
+/**
+ * One picture per file, however many newsstands show it (five do): one download and one copy
+ * in graphics memory, kept for the visit like the art on the buildings. Each stand used to load
+ * its own, and at full size five covers were 40 MB of graphics memory.
+ */
+const sharedPictures = new Map<string, Promise<THREE.Texture>>();
+function sharedPicture(src: string): Promise<THREE.Texture> {
+  let p = sharedPictures.get(src);
+  if (!p) {
+    // On Low graphics: the phone-sized copy, or shrunk here if there is none (texture-budget.ts).
+    // (The reader that opens on E shows the pages themselves, full size.)
+    p = new THREE.TextureLoader()
+      .loadAsync(pictureFile(src))
+      .then(leanPicture)
+      .then((t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      });
+    // A failed download is forgotten, so the next stand to ask tries again.
+    p.catch(() => sharedPictures.delete(src));
+    sharedPictures.set(src, p);
+  }
+  return p;
+}
+
 function useImageTexture(src: string | undefined) {
   const [tex, setTex] = useState<THREE.Texture | null>(null);
   useEffect(() => {
     if (!src) return;
     let live = true;
-    let loaded: THREE.Texture | null = null;
-    new THREE.TextureLoader()
-      .loadAsync(src)
+    sharedPicture(src)
       .then((t) => {
-        t.colorSpace = THREE.SRGBColorSpace;
-        loaded = t;
         if (live) setTex(t);
       })
       .catch(() => {});
     return () => {
       live = false;
-      loaded?.dispose();
     };
   }, [src]);
   return tex;
+}
+
+/** On Low graphics (phones), how close a stand must be for its clip to play. */
+const CLIP_RANGE = 45;
+
+/** The breaking-news screen: a clip, a still, or dark. */
+function Screen({ map }: { map: THREE.Texture | null }) {
+  return (
+    <mesh position={[0, 3.3, -0.55]}>
+      <planeGeometry args={[3.2, 3.2]} />
+      {/* keyed: a material with a picture and one without are different shaders */}
+      {map ? <meshBasicMaterial key={map.uuid} map={map} toneMapped={false} /> : <meshBasicMaterial key="blank" color="#120c2a" />}
+    </mesh>
+  );
+}
+
+/**
+ * The screen with the clip playing; `still` until the clip is ready.
+ *
+ * `patient` (Low graphics): the clip is 2 MB, a quarter of everything else a phone downloads
+ * to arrive in the Core, and the player lands right beside a stand. So there it only starts
+ * once the place has arrived and been quiet for a moment, and the screen shows the still till then.
+ */
+function ClipScreen({ src, still, patient }: { src: string; still: THREE.Texture | null; patient: boolean }) {
+  const calm = useSceneCalm(2500, patient);
+  const video = useVideoTexture(!patient || calm ? src : undefined);
+  return <Screen map={video ?? still} />;
 }
 
 /** A newsstand in the world. Registers itself so E opens the reader. */
@@ -172,7 +223,9 @@ export function NewsKiosk({ news, spot }: { news: NewsIndex; spot: NewsSpot }) {
     const fz = spot.z + Math.cos(spot.ry) * 3.2;
     return registerInteractable(kioskSpec(spot), fx, fz);
   }, [spot]);
-  const video = useVideoTexture(news.breaking ? NEWS_DIR + news.breaking.video : undefined);
+  // Low graphics (phones): the clip plays only at the stands close by, and the rest show its poster.
+  const lean = quality().streaming;
+  const poster = useImageTexture(lean && news.breaking?.poster ? NEWS_DIR + news.breaking.poster : undefined);
   const cover = useImageTexture(NEWS_DIR + news.pages[0].file);
   return (
     <group position={[spot.x, 0, spot.z]} rotation={[0, spot.ry, 0]}>
@@ -182,10 +235,13 @@ export function NewsKiosk({ news, spot }: { news: NewsIndex; spot: NewsSpot }) {
       <mesh geometry={box} material={frameMat} position={[1.6, 2.4, -0.6]} scale={[0.25, 4.5, 0.25]} />
       {/* breaking-news screen */}
       <mesh geometry={box} material={frameMat} position={[0, 3.3, -0.62]} scale={[3.5, 3.5, 0.12]} />
-      <mesh position={[0, 3.3, -0.55]}>
-        <planeGeometry args={[3.2, 3.2]} />
-        {video ? <meshBasicMaterial key="video" map={video} toneMapped={false} /> : <meshBasicMaterial key="blank" color="#120c2a" />}
-      </mesh>
+      {news.breaking ? (
+        <Nearby within={CLIP_RANGE} otherwise={<Screen map={poster} />}>
+          <ClipScreen src={NEWS_DIR + news.breaking.video} still={poster} patient={lean} />
+        </Nearby>
+      ) : (
+        <Screen map={null} />
+      )}
       <mesh position={[0, 5.2, -0.55]}>
         <planeGeometry args={[3.5, 0.32]} />
         <meshBasicMaterial color="#dc2626" toneMapped={false} />

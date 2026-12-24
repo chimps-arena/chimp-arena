@@ -14,6 +14,7 @@ import { CORE_ZONE, type Cover } from "@chimp-arena/shared";
 import type { WorldProperty } from "./buildings";
 import { ItemPedestal } from "./items";
 import { registerInteractable, type NpcSpec } from "./npcs";
+import { leanPicture, pictureFile } from "./texture-budget";
 
 /** Diner position in the Core: south of HQ, facing the tower. */
 export const ASTROBURGER = { x: 0, z: -60, ry: 0 };
@@ -49,7 +50,8 @@ function useTexture(url: string) {
     let live = true;
     let t: THREE.Texture | null = null;
     new THREE.TextureLoader()
-      .loadAsync(url)
+      .loadAsync(pictureFile(url)) // Low graphics: the phone-sized copy,
+      .then(leanPicture) // or shrunk here if there is none (texture-budget.ts)
       .then((loaded) => {
         loaded.colorSpace = THREE.SRGBColorSpace;
         t = loaded;

@@ -14,7 +14,7 @@ import { Html } from "./drei-html";
 import * as THREE from "three";
 import type { Placement } from "@chimp-arena/shared";
 import { ItemPedestal, productFor } from "./items";
-import { EnvModel, type EnvId, type Fit } from "./env-models";
+import { EnvModel, preloadEnv, type EnvId, type Fit } from "./env-models";
 import { leanPicture } from "./texture-budget";
 import { MoltenFlow } from "./molten-flow";
 import { NameBoard } from "./name-board";
@@ -503,6 +503,8 @@ export function modelPiecesFor(type: string, id: string): Piece[] | null {
 }
 
 function ModelBody({ pieces }: { pieces: Piece[] }) {
+  // Every piece asked for at once: left to themselves, each waits for the one before it.
+  preloadEnv(pieces.map((pc) => pc.id));
   return (
     <>
       {pieces.map((pc, i) => (

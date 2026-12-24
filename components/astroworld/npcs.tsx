@@ -29,6 +29,8 @@ import type { WorldProperty } from "./buildings";
 import { sfx } from "./audio";
 import { chapter1Done, chapter2Done, HIDEOUT, isDone, storyStore, type StoryState } from "./story-state";
 import { ModelErrorBoundary } from "./model-error-boundary";
+import { Nearby, playerSpot } from "./nearby";
+import { quality } from "./quality";
 
 type XZ = [number, number];
 
@@ -289,7 +291,12 @@ interface NpcRuntime {
 const live = new Map<string, NpcRuntime>();
 // Dev QA only: scripts/astroworld-snapshot.mjs reads NPC positions from here.
 if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") Object.assign(window, { __awNpcs: live });
-const player = { x: 0, z: 0 };
+const player = playerSpot;
+/**
+ * A walker gets a body within this many metres when the world is streamed (Low graphics):
+ * where Low's fog begins. Further off they are six pixels tall on a phone, and in the haze.
+ */
+const BODY_RANGE = 110;
 let talk: NpcTalkState = { near: null, talking: null };
 const talkSubs = new Set<() => void>();
 
@@ -490,9 +497,11 @@ const Npc = memo(function Npc({ spec }: { spec: NpcSpec }) {
   useFrame((_, dt) => stepNpc(rt, Math.min(dt, 0.1), group.current, pose));
   return (
     <group ref={group}>
-      <Suspense fallback={null}>
-        <CharacterBody look={look} pose={getPose} />
-      </Suspense>
+      <Nearby within={BODY_RANGE}>
+        <Suspense fallback={null}>
+          <CharacterBody look={look} pose={getPose} />
+        </Suspense>
+      </Nearby>
       <NearLabel title={look.name} sub={`NPC · ${spec.role}`} color="#f59e0b" y={2.45} within={26} />
     </group>
   );
@@ -568,19 +577,23 @@ export const Npcs = memo(function Npcs({ props, places }: { props: WorldProperty
       {/* Tommy's hideout: a bunker in the open ground between the Belt and the Rim */}
       {hideoutKnown && (
         <group position={[HIDEOUT.x, 0, HIDEOUT.z]}>
-          <ModelErrorBoundary fallback={null} what="hideout bunker model">
-            <Suspense fallback={null}>
-              <EnvModel id="bunker" size={10} />
-            </Suspense>
-          </ModelErrorBoundary>
+          <Nearby within={quality().lotHide}>
+            <ModelErrorBoundary fallback={null} what="hideout bunker model">
+              <Suspense fallback={null}>
+                <EnvModel id="bunker" size={10} />
+              </Suspense>
+            </ModelErrorBoundary>
+          </Nearby>
           <NearLabel title="The hideout" sub="Kill Boy Tommy was here" color="#f59e0b" y={7} within={30} />
         </group>
       )}
       {PETS.map((p) => (
         <group key={p.id} position={[p.at[0], 0, p.at[1]]}>
-          <Suspense fallback={null}>
-            <Pet id={p.id} size={p.size} radius={3} speed={0.3} />
-          </Suspense>
+          <Nearby within={BODY_RANGE}>
+            <Suspense fallback={null}>
+              <Pet id={p.id} size={p.size} radius={3} speed={0.3} />
+            </Suspense>
+          </Nearby>
           <NearLabel title={p.label} sub="Companion pet" color="#22d3ee" y={1.6} within={16} />
         </group>
       ))}
