@@ -52,6 +52,11 @@ export interface QualitySettings {
    */
   arenaOnly: boolean;
   /**
+   * Build the open world as the player reaches it, not all at once: only what is within sight
+   * (inside the fog) exists, the rest is built on the way there (nearby.tsx).
+   */
+  streaming: boolean;
+  /**
    * A surrounding picture for metal and glass to reflect. Making it is the single slowest step
    * of starting the game (about a quarter of the work before the start screen), and Low's plain
    * materials have nothing shiny to show it on, so Low is lit by its lamps alone.
@@ -72,6 +77,7 @@ const HIGH: QualitySettings = {
   lazyHeroes: false,
   textureMax: 0,
   arenaOnly: false,
+  streaming: false,
   reflections: true,
   safe: false,
 };
@@ -87,6 +93,7 @@ const LOW: QualitySettings = {
   lazyHeroes: true,
   textureMax: 512,
   arenaOnly: true,
+  streaming: true,
   reflections: false,
   safe: false,
 };

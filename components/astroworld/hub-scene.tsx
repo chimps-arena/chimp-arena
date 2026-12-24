@@ -12,7 +12,7 @@
  *   reloads. Hits are decided by the server, never by the shooter's machine.
  */
 
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html } from "./drei-html";
@@ -81,7 +81,7 @@ import { GrandPrix, RaceHud, trackRacer } from "./grand-prix";
 import { WorldMap } from "./world-map";
 import { ArrowLeft, Camera, Car, Crosshair, Footprints, Map as MapIcon, Maximize, Menu, MessageCircle, MessageSquareText, Settings, Sparkle, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { audioStore, setMuted, sfx, startAudio } from "./audio";
-import { Story } from "./story";
+import { Briefing, Story } from "./story";
 import { ObjectiveMarker, ObjectiveTracker } from "./objective";
 import { Arena, arenaShot, TrialHud } from "./arena";
 import { ArenaMatchCover, ArenaMatchHud, fireAllowed, isWatching, matchRoom, OPEN_WORLD, SpectatorCam, type Venue } from "./arena-match";
@@ -92,8 +92,9 @@ import { Effects, fx, RoverModel } from "./fx";
 import { GearModel, preloadGear } from "./gear";
 import { autoDropToLow, nextChoice, quality, qualityStore, setQualityChoice } from "./quality";
 import { ShaderGate } from "./shader-gate";
-import { useSceneSettled } from "./scene-ready";
+import { loadingScreenUp, setLoadingScreen, useSceneSettled } from "./scene-ready";
 import { keepServerWarm, SERVER_URL } from "./server-url";
+import { distanceToViewer, inSight } from "./nearby";
 import { LightBudget } from "./light-budget";
 import { BotTag, CrewTag } from "./crew-tag";
 import { StaticMatrices } from "./static-matrices";
@@ -919,16 +920,26 @@ function updateLotDetail(
   places: Map<string, Placement>,
   cam: THREE.Vector3,
   groups: Map<string, THREE.Group>,
-  current: { simple: Set<string>; hidden: Set<string> },
-  set: (v: { simple: Set<string>; hidden: Set<string> }) => void,
+  current: LotDetail,
+  set: (v: LotDetail) => void,
 ) {
   const simple = new Set<string>();
   const hidden = new Set<string>();
-  const { lotDetail, lotHide } = quality();
+  const built = new Set<string>();
+  /** Lots that have come within sight and are not built yet, with how far off they are. */
+  const fresh: [string, number][] = [];
+  const { lotDetail, lotHide, streaming } = quality();
   for (const p of props) {
     const at = places.get(p.id);
     if (!at) continue;
     const d = Math.hypot(at.x - cam.x, at.z - cam.z);
+    // Streamed worlds (Low graphics) only build the lots within sight: see nearby.tsx.
+    if (!streaming || current.built.has(p.id)) {
+      if (!streaming || inSight(distanceToViewer(at.x, at.z, cam), lotHide, true)) built.add(p.id);
+    } else {
+      const far = distanceToViewer(at.x, at.z, cam);
+      if (inSight(far, lotHide, false)) fresh.push([p.id, far]);
+    }
     const g = groups.get(p.id);
     if (d > lotHide) {
       hidden.add(p.id);
@@ -942,8 +953,27 @@ function updateLotDetail(
       if (g.visible) g.updateMatrixWorld(true);
     }
   }
+  // Behind a loading screen every lot within sight is built at once: that is what the screen is
+  // for. In plain view (driving up to a district) a whole row arriving together was a third of
+  // a second with the picture frozen, so there they are built a couple at a time, nearest first;
+  // the rest follow on the next rounds, still far off in the fog.
+  if (fresh.length > NEW_LOTS_A_ROUND && !loadingScreenUp()) {
+    fresh.sort((a, b) => a[1] - b[1]);
+    fresh.length = NEW_LOTS_A_ROUND;
+  }
+  for (const [id] of fresh) built.add(id);
   const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((id) => b.has(id));
-  if (!same(simple, current.simple) || !same(hidden, current.hidden)) set({ simple, hidden });
+  if (!same(simple, current.simple) || !same(hidden, current.hidden) || !same(built, current.built)) set({ simple, hidden, built });
+}
+
+/** Lots built per round (updateLotDetail runs about three times a second) while the player is watching. */
+const NEW_LOTS_A_ROUND = 2;
+
+/** Which lots are shown plainly, which are hidden, and (in a streamed world) which exist at all. */
+interface LotDetail {
+  simple: Set<string>;
+  hidden: Set<string>;
+  built: Set<string>;
 }
 
 function PropertyField({ props, places }: { props: WorldProperty[]; places: Map<string, Placement> }) {
@@ -954,10 +984,13 @@ function PropertyField({ props, places }: { props: WorldProperty[]; places: Map<
   // mounted after that and is only hidden, see NameTag).
   const [view, setView] = useState<{ near: Set<string>; seen: Set<string> }>({ near: new Set(), seen: new Set() });
   const near = view.near;
-  const tick = useRef(0);
+  // Starts past the interval, so the first frame already decides which lots to build.
+  const tick = useRef(1);
   // Level of detail by distance: full detail close by, the building alone
   // further out, nothing in the deep fog (see quality.ts).
-  const [far, setFar] = useState<{ simple: Set<string>; hidden: Set<string> }>({ simple: new Set(), hidden: new Set() });
+  const [far, setFar] = useState<LotDetail>({ simple: new Set(), hidden: new Set(), built: new Set() });
+  // Low graphics builds a lot only once it is within sight (nearby.tsx); High builds them all.
+  const streaming = quality().streaming;
   const lotGroups = useRef(new Map<string, THREE.Group>());
   const accent = useMemo(() => {
     const m = new Map<string, string>(DISTRICTS.map((d) => [d.zone, d.accent]));
@@ -990,7 +1023,7 @@ function PropertyField({ props, places }: { props: WorldProperty[]; places: Map<
     <>
       {props.map((p) => {
         const at = places.get(p.id);
-        return at ? (
+        return at && (!streaming || far.built.has(p.id)) ? (
           <group
             key={p.id}
             ref={(g) => {
@@ -1682,6 +1715,17 @@ function LiveHud({
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
+  // A flight lands somewhere else at once. Its cut-scene covers that for 2.1 s (then fades), and
+  // where the world is built as the player reaches it (Low graphics), until the landing place has
+  // settled: 9 s at most. The quiet spell is longer than a curtain's because the first of the new
+  // place's files is only asked for a few tenths of a second after landing.
+  const flying = travel.at > 0 && now - travel.at < 9000;
+  const landed = useSceneSettled(flying, travel.at, 900, 8500);
+  const flightUp = flying && (now - travel.at < 2100 || !landed);
+  useLayoutEffect(() => {
+    setLoadingScreen("flight", flightUp);
+    return () => setLoadingScreen("flight", false);
+  }, [flightUp]);
 
   // Server-state snapshot for the HUD, 10x a second.
   useEffect(() => {
@@ -2021,7 +2065,7 @@ function LiveHud({
     )}
 
     {/* flight cut-scene after boarding a ship */}
-    {travel.at > 0 && now - travel.at < 2600 && <FlightOverlay to={travel.to} since={now - travel.at} />}
+    {travel.at > 0 && <FlightOverlay to={travel.to} up={flightUp} />}
 
     {/* NPCs: talk prompt + conversation */}
     {room && mode === "walk" && snap.alive && !picking && !arena && <NpcHud context={npcContext} touch={touch} news={news} />}
@@ -2119,6 +2163,8 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   const doorReady = useSceneSettled(door, "door", 500, 12_000);
   // Each way in (the door's two buttons, into a match, back out of one) is a trip with its own curtain.
   const [trip, setTrip] = useState(0);
+  /** How many of the open world's two lists (properties, news) have answered. */
+  const [lists, setLists] = useState(0);
   const { status, room, ids, error, chat, stores, respawnSeq, getRespawn, retry, setJoinSkin } = useHubRoom(playerName, loggedIn, skin, venue, arenaFailed, !door);
   useEffect(() => {
     matchRoom.set(venue);
@@ -2139,7 +2185,16 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   // the open world is far bigger and nobody is shooting yet, so it may take 20.
   // Joined is not yet "everyone is here": the people in the room are announced a moment later
   // (longer on a slow connection), and only then do their models start to load.
-  const arrived = useSceneSettled(trip > 0 && status === "online" && !!room, `${trip}:${room?.roomId ?? ""}`, 500, venue.where === "arena" ? 9_000 : 20_000, ids.length === 0);
+  // The open world has one more "not yet": it is built from two lists, the properties and the
+  // news. Until both have answered (with a result or without) there is nothing to build, and a
+  // player who chose Explore before they arrived was shown bare ground, then lots dropping in.
+  const arrived = useSceneSettled(
+    trip > 0 && status === "online" && !!room,
+    `${trip}:${room?.roomId ?? ""}`,
+    500,
+    venue.where === "arena" ? 9_000 : 20_000,
+    ids.length === 0 || (venue.where !== "arena" && lists < 2),
+  );
   useEffect(() => {
     if (!matchNote) return;
     const t = setTimeout(() => setMatchNote(""), 6000);
@@ -2238,7 +2293,9 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   useEffect(() => {
     let live = true;
     void fetchNews().then((n) => {
-      if (live) setNews(n);
+      if (!live) return;
+      setNews(n);
+      setLists((c) => c + 1);
     });
     return () => {
       live = false;
@@ -2253,7 +2310,10 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       .then((d: { properties?: WorldProperty[] }) => {
         if (live && d.properties) setProps(d.properties);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (live) setLists((c) => c + 1);
+      });
     return () => {
       live = false;
     };
@@ -2399,6 +2459,14 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   }, []);
   // Up while joining, and after that until the scene has settled (see `arrived`).
   const curtain = status !== "offline" && ((status === "connecting" && !room) || (trip > 0 && !arrived));
+  // The 3D world is told while a loading screen is up (scene-ready.ts): behind a closed one the
+  // scene is drawn only a few times a second, which leaves the processor to the loading, and
+  // the moment one starts to lift every frame is drawn again.
+  const hidden = curtain || (door && !doorReady);
+  useLayoutEffect(() => {
+    setLoadingScreen("way-in", hidden);
+    return () => setLoadingScreen("way-in", false);
+  }, [hidden]);
 
   return (
     <div
@@ -2578,6 +2646,9 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
           </div>
         </div>
       )}
+
+      {/* A first visit to the open world: the opening briefing, read while the world loads behind it (story.tsx). */}
+      {!door && venue.where !== "arena" && !picking && status !== "offline" && <Briefing />}
 
       {/* the device took the graphics away: nothing behind this is being drawn any more */}
       {graphicsLost && (

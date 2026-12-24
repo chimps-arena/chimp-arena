@@ -9,8 +9,7 @@
 import { Suspense, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { leanTextures } from "./texture-budget";
-import { quality } from "./quality";
+import { leanTextures, modelFile } from "./texture-budget";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "./model-error-boundary";
 
@@ -37,20 +36,8 @@ export const TOOL_IDS = Object.keys(TOOLS) as ToolId[];
 
 const isWeapon = (id: GearId): id is WeaponId => id.startsWith("rifle-");
 const fullUrl = (id: GearId) => `/models/${isWeapon(id) ? "weapons" : "tools"}/${id}.glb`;
-/**
- * On Low graphics the rifles come from their phone-sized copies (scripts/make-lite-models.mjs
- * writes one for every weapon). The first answer for a piece of gear stands for the whole visit,
- * so a change of graphics mid-game never makes a rifle in someone's hands download again.
- */
-const pickedUrl = new Map<GearId, string>();
-export function gearUrl(id: GearId): string {
-  let url = pickedUrl.get(id);
-  if (!url) {
-    url = isWeapon(id) && quality().textureMax > 0 ? `/models/weapons/lite/${id}.glb` : fullUrl(id);
-    pickedUrl.set(id, url);
-  }
-  return url;
-}
+/** On Low graphics rifles and tools come from their phone-sized copies (see modelFile). */
+export const gearUrl = (id: GearId) => modelFile(fullUrl(id));
 
 /**
  * A kit model scaled so its longest side is `length` metres, centred on the

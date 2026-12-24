@@ -87,5 +87,75 @@ export function useSceneSettled(active: boolean, phase: string | number, quietMs
   return active && settledFor === phase;
 }
 
+/* ------------------------------ drawing behind a loading screen ------------------------------ */
+
+/** The loading screens that are up now: the way in (door cover, curtain), a flight. */
+const screens = new Set<string>();
+/** When the scene will be fully hidden: a screen takes half a second to close, and the scene shows through it until then. */
+let coveredFrom = Infinity;
+const CLOSING_MS = 550;
+let lastDrawn = 0;
+/** Milliseconds between drawn frames while a loading screen hides the scene. */
+const COVERED_FRAME_MS = 300;
+
+/**
+ * A loading screen goes up (true), or starts to lift (false). Call it from a layout effect, so
+ * the 3D world knows before its next frame.
+ */
+export function setLoadingScreen(which: string, up: boolean) {
+  const was = screens.size > 0;
+  if (up) screens.add(which);
+  else screens.delete(which);
+  if (screens.size === 0) coveredFrom = Infinity;
+  else if (!was) coveredFrom = performance.now() + CLOSING_MS;
+}
+
+/**
+ * Is the player behind a loading screen (still closing, closed)? Work that would be a stutter
+ * in plain view (building a row of lots) is done all at once there, and a little at a time otherwise.
+ */
+export const loadingScreenUp = () => screens.size > 0;
+
+const covered = () => performance.now() >= coveredFrom;
+
+/**
+ * Should the 3D scene be drawn this frame? Asked once a frame by whoever draws it (bloom.tsx).
+ *
+ * Behind a closed loading screen nobody sees the frames, yet drawing them took a third of the
+ * processor's time on the way into the open world (measured: 4.0 s of 11.3 s busy), time taken
+ * from the very loading the screen is waiting for. So there the scene is drawn about three times
+ * a second instead of sixty. Not never: a model's pictures and shapes only reach the graphics
+ * chip the first time it is drawn, and that has to happen behind the screen, a little at a time,
+ * not as one long stutter the moment it lifts. Everything else in the frame loop (the shader
+ * gate, the loading itself, movement) runs every frame as always.
+ */
+export function drawThisFrame(): boolean {
+  if (!covered()) return true;
+  const now = performance.now();
+  if (now - lastDrawn < COVERED_FRAME_MS) return false;
+  lastDrawn = now;
+  return true;
+}
+
+/**
+ * True once the scene has been in plain view with nothing loading for `ms`, and from then on.
+ * The moment for extras that can wait their turn (a video on a kiosk's screen): they then
+ * download after the place itself, not in competition with it.
+ */
+export function useSceneCalm(ms: number, active = true): boolean {
+  const [calm, setCalm] = useState(false);
+  useEffect(() => {
+    if (!active || calm) return;
+    let since = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      if (loadingScreenUp() || sceneBusy()) since = now;
+      else if (now - since >= ms) setCalm(true);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [ms, active, calm]);
+  return calm;
+}
+
 // Count from the very first request, not from the first loading screen that asks.
 if (typeof window !== "undefined") watch();

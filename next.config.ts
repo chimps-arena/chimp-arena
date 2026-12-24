@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
       { source: "/models/:file(.*\\.glb)", headers: keep },
       { source: "/astroworld/faces/:file*", headers: keep },
       { source: "/nft-thumbs/:file*", headers: keep },
+      // the phone-sized copies of the world's own pictures (scripts/make-lite-models.mjs)
+      { source: "/astroworld/:place/lite/:file*", headers: keep },
     ];
   },
 };

@@ -30,11 +30,44 @@
  *
  * If shrinking a picture fails for any reason, that picture stays as it was:
  * a model never fails to load because of this.
+ *
+ * Shrinking on the device saves memory, not download: the full-size pictures
+ * still have to arrive first. So every model also has a phone-sized copy in a
+ * "lite" folder beside it (scripts/make-lite-models.mjs: the colour picture
+ * only, already at 512 px, about a third of the file), and on Low the game
+ * asks for that one. Wrap the address wherever a model is loaded:
+ *
+ *     useGLTF(modelFile(url), false, true, leanTextures)
  */
 import type * as THREE from "three";
 import type { GLTF, GLTFLoader } from "three-stdlib";
+import liteModels from "./lite-models.json";
 import { noteModel } from "./load-report";
 import { quality } from "./quality";
+
+const LITE = new Set<string>(liteModels);
+const picked = new Map<string, string>();
+
+/**
+ * The file to load for a model: on Low graphics its phone-sized copy, when the list
+ * (lite-models.json) says there is one; otherwise the model itself. The first answer for a
+ * model stands for the whole visit, so a change of graphics mid-game never makes something
+ * already on screen download again.
+ *
+ * The same goes for the pictures the world hangs on its own (a kiosk's cover, a diner's
+ * windows): the script makes copies of those too, and `pictureFile` picks them.
+ */
+export function modelFile(url: string): string {
+  let file = picked.get(url);
+  if (!file) {
+    file = quality().textureMax > 0 && LITE.has(url) ? url.replace(/\/([^/]+)$/, "/lite/$1") : url;
+    picked.set(url, file);
+  }
+  return file;
+}
+
+/** `modelFile`, for a picture loaded on its own: `new THREE.TextureLoader().loadAsync(pictureFile(url)).then(leanPicture)`. */
+export const pictureFile = modelFile;
 
 /** The pictures Low's materials draw (see lambertFor in low-materials.ts). */
 const DRAWN = ["map", "emissiveMap", "alphaMap"] as const;

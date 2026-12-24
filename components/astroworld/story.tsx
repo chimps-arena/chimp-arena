@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The story in the game: an opening briefing the first time you play, then
+ * The story in the game: an opening briefing the first time you play (Briefing), then
  * the chapter tracker (Chapter 1 "Arrival", Chapter 2 "The Sector 7
  * Manhunt") with faction reputation once you've chosen who gets Tommy's map.
  * State lives in story-state.ts; the full story is docs/astroworld-story.md.
@@ -65,10 +65,47 @@ function Reputation({ s }: { s: StoryState }) {
   );
 }
 
-/** Opening briefing (first visit) + chapter tracker. */
-export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }) {
+/**
+ * The opening briefing, on a first visit to the open world.
+ *
+ * It needs nothing from the game server, so it goes up the moment the player
+ * chooses Explore and is read while the world loads behind it (HubScene). A
+ * new player's wait is then four cards of story, not a loading screen; whoever
+ * skips ahead finds that screen still up underneath, for as long as is left.
+ */
+export function Briefing() {
   const s = useSyncExternalStore(storyStore.subscribe, storyStore.get, storyStore.get);
   const [slide, setSlide] = useState(0);
+  if (s.intro) return null;
+  const card = INTRO[slide];
+  const last = slide === INTRO.length - 1;
+  return (
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#1c1140f2,#07051af7)] p-4">
+      <div className="w-full max-w-lg text-center text-white">
+        <div className="text-[11px] uppercase tracking-[0.4em] text-fuchsia-300">Astroworld · Chapter 1 · Arrival</div>
+        <div className="gh-title mt-4 text-4xl italic">{card.title}</div>
+        <p className="mt-3 text-base leading-relaxed text-white/80">{card.text}</p>
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <button type="button" onClick={finishIntro} className="rounded px-3 py-1.5 text-sm text-white/50 hover:text-white">
+            Skip
+          </button>
+          <button type="button" onClick={() => (last ? finishIntro() : setSlide(slide + 1))} className="gh-btn gh-cta px-6! py-2.5! text-sm!">
+            {last ? "Start" : "Next"}
+          </button>
+        </div>
+        <div className="mt-4 flex justify-center gap-1.5">
+          {INTRO.map((_, i) => (
+            <span key={i} className={`h-1.5 w-6 rounded-full ${i === slide ? "bg-amber-400" : "bg-white/20"}`} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The chapter tracker. Not shown until the opening briefing has been read (Briefing). */
+export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }) {
+  const s = useSyncExternalStore(storyStore.subscribe, storyStore.get, storyStore.get);
   // Collapsed by default on phones (it covers too much of the view).
   const [open, setOpen] = useState(() => typeof window === "undefined" || (window.innerWidth >= 640 && window.innerHeight >= 520 && !inputMode.get()));
 
@@ -84,36 +121,7 @@ export function Story({ onArrive }: { onArrive: (cb: () => void) => () => void }
   );
   useEffect(() => onArrive(() => completeStep("fly")), [onArrive]);
 
-  if (!s.intro) {
-    const card = INTRO[slide];
-    const last = slide === INTRO.length - 1;
-    return (
-      <div className="absolute inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#1c1140f2,#07051af7)] p-4">
-        <div className="w-full max-w-lg text-center text-white">
-          <div className="text-[11px] uppercase tracking-[0.4em] text-fuchsia-300">Astroworld · Chapter 1 · Arrival</div>
-          <div className="gh-title mt-4 text-4xl italic">{card.title}</div>
-          <p className="mt-3 text-base leading-relaxed text-white/80">{card.text}</p>
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <button type="button" onClick={finishIntro} className="rounded px-3 py-1.5 text-sm text-white/50 hover:text-white">
-              Skip
-            </button>
-            <button
-              type="button"
-              onClick={() => (last ? finishIntro() : setSlide(slide + 1))}
-              className="gh-btn gh-cta px-6! py-2.5! text-sm!"
-            >
-              {last ? "Start" : "Next"}
-            </button>
-          </div>
-          <div className="mt-4 flex justify-center gap-1.5">
-            {INTRO.map((_, i) => (
-              <span key={i} className={`h-1.5 w-6 rounded-full ${i === slide ? "bg-amber-400" : "bg-white/20"}`} />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!s.intro) return null;
 
   const inCh4 = chapter3Done(s);
   const inCh3 = chapter2Done(s) && !inCh4;

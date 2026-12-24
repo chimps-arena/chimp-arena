@@ -11,9 +11,11 @@
 import { Suspense, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { leanTextures } from "./texture-budget";
+import { leanTextures, modelFile } from "./texture-budget";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "./model-error-boundary";
+import { Nearby } from "./nearby";
+import { quality } from "./quality";
 
 export type RoverId = "rover-terra-explorer" | "rover-apex-r" | "rover-aurora" | "rover-warlord";
 export type ShipId =
@@ -71,7 +73,7 @@ export function VehicleModel(props: { id: VehicleId; length?: number }) {
 }
 
 function VehicleModelInner({ id, length }: { id: VehicleId; length?: number }) {
-  const gltf = useGLTF(vehicleUrl(id), false, true, leanTextures);
+  const gltf = useGLTF(modelFile(vehicleUrl(id)), false, true, leanTextures);
   const info = VEHICLES[id];
   const size = length ?? info.length;
   const model = useMemo(() => {
@@ -94,7 +96,7 @@ function VehicleModelInner({ id, length }: { id: VehicleId; length?: number }) {
 }
 
 export function preloadVehicles(ids: VehicleId[]) {
-  for (const id of ids) useGLTF.preload(vehicleUrl(id), false, true, leanTextures);
+  for (const id of ids) useGLTF.preload(modelFile(vehicleUrl(id)), false, true, leanTextures);
 }
 
 /**
@@ -190,9 +192,12 @@ function FlyingShip({ f }: { f: Flight }) {
   useFrame(() => placeFlight(g.current, f));
   return (
     <group ref={g}>
-      <Suspense fallback={null}>
-        <VehicleModel id={f.id} />
-      </Suspense>
+      {/* a ship beyond the fog is not there to be seen: its model waits until it flies into view */}
+      <Nearby within={quality().fog[1]}>
+        <Suspense fallback={null}>
+          <VehicleModel id={f.id} />
+        </Suspense>
+      </Nearby>
     </group>
   );
 }

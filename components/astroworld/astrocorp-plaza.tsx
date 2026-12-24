@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { leanTextures } from "./texture-budget";
+import { leanTextures, modelFile } from "./texture-budget";
 import { groundHeight, type Cover } from "@chimp-arena/shared";
 import * as THREE from "three";
 import { Html } from "./drei-html";
@@ -27,7 +27,7 @@ export const HQ_PLAZA_COVERS: Cover[] = [
 ];
 
 export function AstrocorpTower() {
-  const { scene } = useGLTF(HQ_URL, false, true, leanTextures);
+  const { scene } = useGLTF(modelFile(HQ_URL), false, true, leanTextures);
   const body = useMemo(() => scene.clone(true), [scene]);
   const crown = useRef<THREE.Object3D | null>(null);
   useEffect(() => { crown.current = body.getObjectByName("HQ_Crown") ?? body.getObjectByName("HQ Crown") ?? null; }, [body]);

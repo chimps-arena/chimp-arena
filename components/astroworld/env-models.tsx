@@ -13,7 +13,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { leanTextures } from "./texture-budget";
+import { leanTextures, modelFile } from "./texture-budget";
 import * as THREE from "three";
 import { ModelErrorBoundary } from "./model-error-boundary";
 
@@ -89,7 +89,7 @@ function fitted(scene: THREE.Object3D, fit: Fit, size: number) {
  */
 export function EnvModel({ id, fit = "width", size }: { id: EnvId; fit?: Fit; size: number }) {
   // Meshopt-compressed: decoded locally, no third-party decoder download.
-  const gltf = useGLTF(envUrl(id), false, true, leanTextures);
+  const gltf = useGLTF(modelFile(envUrl(id)), false, true, leanTextures);
   const model = useMemo(() => fitted(gltf.scene, fit, size), [gltf.scene, fit, size]);
   return id === "foundry" ? <FoundryModel model={model} /> : <primitive object={model} />;
 }
@@ -164,7 +164,7 @@ function FoundryModel({ model }: { model: THREE.Object3D }) {
 }
 
 export function preloadEnv(ids: EnvId[]) {
-  for (const id of ids) useGLTF.preload(envUrl(id), false, true, leanTextures);
+  for (const id of ids) useGLTF.preload(modelFile(envUrl(id)), false, true, leanTextures);
 }
 
 /* ------------------------------ pets ------------------------------ */
@@ -183,7 +183,7 @@ export function Pet(props: { id: PetId; size: number; radius?: number; speed?: n
 }
 
 function PetInner({ id, size, radius = 2.5, speed = 0.35, phase = 0 }: { id: PetId; size: number; radius?: number; speed?: number; phase?: number }) {
-  const gltf = useGLTF(petUrl(id), false, true, leanTextures);
+  const gltf = useGLTF(modelFile(petUrl(id)), false, true, leanTextures);
   const model = useMemo(() => fitted(gltf.scene, "height", size), [gltf.scene, size]);
   const body = useRef<THREE.Group>(null);
   useFrame(({ clock }) => tickPet(body.current, clock.elapsedTime * speed + phase, radius, size));
@@ -207,5 +207,5 @@ function tickPet(g: THREE.Group | null, t: number, radius: number, size: number)
 }
 
 export function preloadPets() {
-  for (const id of ["astrodog", "astrokitty"] as PetId[]) useGLTF.preload(petUrl(id), false, true, leanTextures);
+  for (const id of ["astrodog", "astrokitty"] as PetId[]) useGLTF.preload(modelFile(petUrl(id)), false, true, leanTextures);
 }
