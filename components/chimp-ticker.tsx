@@ -73,12 +73,7 @@ export function ChimpTicker() {
 
   return (
     <div
-      className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border px-5 py-4"
-      style={{
-        borderColor: "color-mix(in srgb, var(--border) 70%, transparent)",
-        background: "color-mix(in srgb, var(--surface) 55%, transparent)",
-        backdropFilter: "blur(14px)",
-      }}
+      className="hud-panel flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4"
     >
       <Stat label="Price" value={ok ? fmtUsd(ok.priceUsd) : "—"} highlight />
       <Stat label="Market Cap" value={ok ? fmtCompact(ok.marketCapUsd) : "—"} />
@@ -89,8 +84,7 @@ export function ChimpTicker() {
         <button
           type="button"
           onClick={copyAddress}
-          className="mono rounded-full border px-3 py-1.5 text-muted transition hover:text-foreground"
-          style={{ borderColor: "color-mix(in srgb, var(--border) 80%, transparent)" }}
+          className="hud-tag transition hover:text-foreground"
           title={CHIMP_MINT}
         >
           {copied ? "Copied!" : shortWallet(CHIMP_MINT, 6, 6)}
@@ -99,8 +93,7 @@ export function ChimpTicker() {
           href={SOLSCAN_TOKEN_URL}
           target="_blank"
           rel="noreferrer"
-          className="rounded-full border px-3 py-1.5 text-muted transition hover:text-foreground"
-          style={{ borderColor: "color-mix(in srgb, var(--border) 80%, transparent)" }}
+          className="hud-tag transition hover:text-foreground"
         >
           Solscan
         </a>
@@ -108,10 +101,9 @@ export function ChimpTicker() {
           href={BUY_CHIMP_URL}
           target="_blank"
           rel="noreferrer"
-          className="rounded-full px-4 py-1.5 font-semibold text-background"
-          style={{ background: "linear-gradient(135deg, #fff6d8, var(--accent))" }}
+          className="hud-btn !px-3 !py-1.5 !text-[0.7rem]"
         >
-          Swap →
+          Swap ▸
         </a>
       </div>
     </div>
@@ -121,10 +113,10 @@ export function ChimpTicker() {
 function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
     <div className="min-w-[5.5rem]">
-      <div className="mono text-[10px] uppercase tracking-widest text-muted">{label}</div>
+      <div className="hud-label">{label}</div>
       <div
-        className="mono text-base font-semibold"
-        style={{ color: highlight ? "var(--foreground)" : "var(--muted)" }}
+        className="hud-value mt-1 text-lg"
+        style={{ color: highlight ? "var(--gold)" : "var(--foreground)" }}
       >
         {value}
       </div>

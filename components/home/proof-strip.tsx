@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BUY_CHIMP_URL, CHART_URL, SOLSCAN_TOKEN_URL, SOCIAL_LINKS } from "@/lib/links";
+import { SOLSCAN_TOKEN_URL, SOCIAL_LINKS } from "@/lib/links";
 import { Lamp, SectionHeader, tint } from "@/components/hud";
 import { Reveal } from "@/components/reveal";
 
 /**
  * Social proof for the homepage (devlog #9). Two rules keep it honest:
  *   1. Every number is a live row count from /api/site-stats.
- *   2. Every "find us on" tile links to the real listing, so anyone can
- *      check it. These are places we're listed or built on, NOT partners -
- *      nobody here endorses us, and the copy never says they do.
+ *   2. Every receipt links to where anyone can check it.
  */
 
 interface SiteStats {
@@ -22,13 +20,6 @@ interface SiteStats {
 }
 
 const X_URL = SOCIAL_LINKS.find((s) => s.name === "X")!.href;
-
-const FIND_US = [
-  { name: "Solana", what: "Built on", href: SOLSCAN_TOKEN_URL, note: "Token on Solscan" },
-  { name: "Raydium", what: "Trade on", href: BUY_CHIMP_URL, note: "SOL to $CHIMP swap" },
-  { name: "DEXTools", what: "Chart on", href: CHART_URL, note: "Live $CHIMP chart" },
-  { name: "Phantom", what: "Plays with", href: "https://phantom.com/", note: "Wallet sign-in" },
-];
 
 /** Things anyone can verify on-chain or on our X - the receipts. */
 const RECEIPTS = [
@@ -84,7 +75,7 @@ export function ProofStrip() {
   return (
     <section className="flex flex-col gap-6">
       <Reveal>
-        <SectionHeader title="Live on Solana" aside="real numbers, updated every 5 min" />
+        <SectionHeader title="Live on Solana" aside="real numbers" />
       </Reveal>
 
       {/* live counts - hidden entirely if the stats call fails, never faked */}
@@ -105,27 +96,6 @@ export function ProofStrip() {
         </div>
       )}
 
-      {/* where we're built and listed */}
-      <Reveal>
-        <div className="hud-panel grid grid-cols-2 overflow-hidden !p-0 sm:grid-cols-4">
-          {FIND_US.map((f) => (
-            <a
-              key={f.name}
-              href={f.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex flex-col items-center justify-center gap-1 px-3 py-5 text-center transition-colors hover:bg-white/5"
-            >
-              <span className="hud-label !text-[0.6rem]">{f.what}</span>
-              <span className="text-xl font-bold uppercase tracking-wider transition-colors group-hover:text-[color:var(--hud-cyan)]">
-                {f.name}
-              </span>
-              <span className="text-xs text-muted">{f.note}</span>
-            </a>
-          ))}
-        </div>
-      </Reveal>
-
       <div className="grid gap-4 md:grid-cols-3">
         {RECEIPTS.map((r, i) => (
           <Reveal key={r.title} delay={i * 0.08}>
@@ -133,12 +103,12 @@ export function ProofStrip() {
               href={r.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="hud-panel group flex h-full flex-col p-5 transition duration-200 hover:-translate-y-1"
+              className="hud-panel group flex h-full items-center justify-between gap-3 p-4 transition duration-200 hover:-translate-y-1"
+              title={r.blurb}
               style={tint("var(--good)")}
             >
-              <div className="font-bold uppercase tracking-wider">{r.title}</div>
-              <p className="mt-1 flex-1 text-sm text-muted">{r.blurb}</p>
-              <span className="hud-label mt-3 !text-[color:var(--hud-cyan)] group-hover:underline">
+              <div className="min-w-0 text-sm font-bold uppercase tracking-wider">{r.title}</div>
+              <span className="hud-label shrink-0 !text-[color:var(--gold)] group-hover:underline">
                 {r.cta} ▸
               </span>
             </a>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
@@ -25,37 +26,38 @@ export function TodaysOrders({ me }: { me: MeResponse }) {
   }. Come fly with me:`;
 
   return (
-    <section className="hud-panel flex flex-col gap-4 p-6" style={{ ...tint(color), "--cut": "22px" } as React.CSSProperties}>
-      <div className="hud-label flex items-center gap-2" style={{ color }}>
+    <section className="hud-panel hud-panel-hot flex flex-col gap-4 p-6 sm:p-8" style={{ ...tint(color), "--cut": "22px" } as React.CSSProperties}>
+      <Image src="/home/rambo.webp" alt="" fill sizes="(min-width: 640px) 45vw, 0px" className="orders-art max-sm:hidden" />
+      <div className="hud-label relative flex items-center gap-2" style={{ color }}>
         <Lamp color={color} live /> Today&apos;s orders
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold uppercase leading-tight sm:text-3xl">
+          <h1 className="arena-title metal-text pr-2 !text-3xl sm:!text-5xl">
             {allDone
               ? "Day cleared. Nice flying."
               : `${left.length} mission${left.length === 1 ? "" : "s"} left today`}
           </h1>
           <p className="mt-1 text-sm text-muted">
             {allDone
-              ? `New missions at 00:00 UTC, in ${hoursToReset()}. Show your crew what you did today.`
+              ? `New missions in ${hoursToReset()}.`
               : streak.atRisk
-                ? `Your ${streak.count}-day streak ends at 00:00 UTC unless you clear one. ${hoursToReset()} left.`
+                ? `Clear one to keep your ${streak.count}-day streak. ${hoursToReset()} left.`
                 : streak.count > 0
-                  ? `Streak: ${streak.count} day${streak.count === 1 ? "" : "s"}. Every mission adds XP to ${crew?.name ?? "your crew"}.`
-                  : "Each mission is a short mini-game. Clear it for XP and start a daily streak."}
+                  ? `Every mission adds XP to ${crew?.name ?? "your crew"}.`
+                  : "Short mini-games. Clear one for XP."}
           </p>
         </div>
         {!allDone && next && (
-          <Link href={next.def.href} className="hud-btn">
+          <Link href={next.def.href} className="hud-btn !px-7 !py-3.5 !text-sm">
             Play {next.def.title} ▸
           </Link>
         )}
       </div>
 
       {/* one pip per mission */}
-      <div className="flex gap-2" aria-label={`${playable.length - left.length} of ${playable.length} missions cleared`}>
+      <div className="relative flex max-w-md gap-2" aria-label={`${playable.length - left.length} of ${playable.length} missions cleared`}>
         {playable.map((m) => (
           <span
             key={m.def.slug}
@@ -67,7 +69,7 @@ export function TodaysOrders({ me }: { me: MeResponse }) {
       </div>
 
       {allDone && (
-        <div className="flex flex-col items-start gap-3">
+        <div className="relative flex flex-col items-start gap-3">
           <ShareBrag refCode={me.growth?.refCode ?? null} text={bragText} compact />
         </div>
       )}
@@ -115,10 +117,10 @@ export function NewPilotChecklist({ me }: { me: MeResponse }) {
       label: "Clear your first mission",
       action: firstMission ? <Link href={firstMission.def.href} className="hud-btn hud-btn-ghost !px-3 !py-1.5 !text-[0.65rem]">Play ▸</Link> : null,
     },
-    { done: flags.telegram, label: "Join the Telegram: brag, trash-talk other crews, get news first", action: <JoinTelegram className="hud-btn hud-btn-ghost !px-3 !py-1.5 !text-[0.65rem]" /> },
+    { done: flags.telegram, label: "Join the Telegram", action: <JoinTelegram className="hud-btn hud-btn-ghost !px-3 !py-1.5 !text-[0.65rem]" /> },
     {
       done: flags.shared,
-      label: "Share your pilot card. Pilots who join through your link count as yours, and you earn 10% when they buy",
+      label: "Share your pilot card (you earn 10% when they buy)",
       action: (
         <ShareBrag
           refCode={me.growth?.refCode ?? null}

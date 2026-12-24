@@ -45,7 +45,7 @@ interface Result {
 }
 
 const TIER_LABEL: Record<string, string> = {
-  standard: "Standard",
+  standard: "Common",
   rare: "Rare",
   one_of_one: "One of One",
 };
@@ -330,7 +330,7 @@ export function ChimpMint() {
         <div className="mt-3 border-t border-border pt-3 text-xs text-muted">
           <p className="mb-1">Which one is a weighted random draw, same price either way:</p>
           <div className="flex justify-between">
-            <span className="text-foreground">Standard</span>
+            <span className="text-foreground">Common</span>
             <span>85%</span>
           </div>
           <div className="flex justify-between">

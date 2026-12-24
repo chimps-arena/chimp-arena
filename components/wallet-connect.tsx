@@ -39,10 +39,14 @@ export function WalletConnect({
   redirectTo,
   className = "",
   label = "Connect Wallet",
+  compact = false,
 }: {
   redirectTo?: string;
   className?: string;
   label?: string;
+  /** For the header: just the button. Help text is left out, and the wallet
+   *  list or an error opens as a small panel under the button. */
+  compact?: boolean;
 }) {
   const { refresh } = useSession();
   const router = useRouter();
@@ -179,10 +183,12 @@ export function WalletConnect({
     );
   }
 
+  const showExtras = !compact || (!busy && (picking !== null || offerTx)) || error !== null;
+
   return (
-    <div className={className}>
+    <div className={`${compact ? "relative " : ""}${className}`}>
       <button
-        className="btn btn-primary w-full sm:w-auto"
+        className={`btn btn-primary ${compact ? "!px-4 !py-2 !text-[0.72rem]" : "w-full sm:w-auto"}`}
         disabled={busy}
         aria-expanded={wallets.length > 1 ? picking !== null : undefined}
         onClick={() => {
@@ -199,6 +205,8 @@ export function WalletConnect({
         {busy && <Spinner />}
         {text}
       </button>
+      {showExtras && (
+      <div className={compact ? "hud-panel absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] p-3 pt-1 text-left" : undefined}>
       {!busy && picking && wallets.length > 1 && (
         <div className="mt-2 max-w-sm border p-2" style={{ borderColor: "var(--hud-edge)" }}>
           <p className="px-1 pb-1 text-xs text-muted">
@@ -225,7 +233,7 @@ export function WalletConnect({
           </ul>
         </div>
       )}
-      {!busy && (
+      {!busy && !compact && (
         <p className="mt-2 text-xs text-muted">
           {wallets.length > 0 ? (
             "One free signature to sign in. No transaction."
@@ -256,7 +264,7 @@ export function WalletConnect({
               Sign in with a transaction
             </button>
           </div>
-        ) : (
+        ) : compact ? null : (
           <button
             type="button"
             className="mt-1 text-xs text-muted underline hover:text-foreground"
@@ -265,6 +273,8 @@ export function WalletConnect({
             Using a Ledger? Sign in with a transaction
           </button>
         )
+      )}
+      </div>
       )}
     </div>
   );

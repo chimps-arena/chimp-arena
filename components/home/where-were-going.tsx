@@ -59,11 +59,6 @@ export function WhereWereGoing() {
     <section className="flex flex-col gap-6">
       <Reveal>
         <SectionHeader title="Where we're going" aside="live · building · next" />
-        <p className="mt-3 max-w-prose text-muted">
-          Astrochimpz is growing from daily mini-games into a player-owned space
-          world on Solana. Here&apos;s what you can play now, what we&apos;re
-          building, and what comes after.
-        </p>
       </Reveal>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -78,9 +73,9 @@ export function WhereWereGoing() {
                   </span>
                   <span className="text-xs uppercase tracking-wider text-muted">{col.title}</span>
                 </div>
-                <ul className="flex flex-col gap-3">
+                <ul className="flex flex-col gap-2">
                   {col.items.map((it) => (
-                    <li key={it.name} className="border-l-2 pl-3" style={{ borderColor: color }}>
+                    <li key={it.name} className="border-l-2 pl-3 text-sm" style={{ borderColor: color }} title={it.blurb}>
                       {it.href ? (
                         <Link href={it.href} className="font-bold uppercase tracking-wider hover:underline">
                           {it.name}
@@ -88,7 +83,6 @@ export function WhereWereGoing() {
                       ) : (
                         <div className="font-bold uppercase tracking-wider">{it.name}</div>
                       )}
-                      <p className="mt-0.5 text-sm text-muted">{it.blurb}</p>
                     </li>
                   ))}
                 </ul>
@@ -97,6 +91,12 @@ export function WhereWereGoing() {
           );
         })}
       </div>
+
+      <Reveal>
+        <Link href="/whitepaper" className="hud-label !text-[color:var(--gold)] hover:underline">
+          The full plan is in the whitepaper ▸
+        </Link>
+      </Reveal>
 
       <Reveal>
         <LaunchSignup />
@@ -138,8 +138,7 @@ function LaunchSignup() {
       <div className="min-w-0">
         <div className="font-bold uppercase tracking-wider">Be there when Astroworld opens</div>
         <p className="mt-1 text-sm text-muted">
-          Launch news and new drops only. No spam, and you can ask us to remove
-          you anytime (<Link href="/legal#privacy" className="underline">privacy</Link>).
+          Launch news only. No spam (<Link href="/legal#privacy" className="underline">privacy</Link>).
         </p>
       </div>
 

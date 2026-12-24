@@ -11,12 +11,9 @@ const SCENES: Record<
   string,
   { src: string; objectPosition?: string; opacity?: number }
 > = {
-  "/": { src: "/scenes/lookout-flag.jpg", objectPosition: "center 22%", opacity: 0.85 },
-  "/mint": { src: "/scenes/coin-splash.png", objectPosition: "center 18%", opacity: 0.7 },
-  "/crews": { src: "/scenes/crew-city.png", objectPosition: "center 35%", opacity: 0.55 },
-  // Data screens: very faint — just depth behind the frosted cards.
-  "/dashboard": { src: "/scenes/world-islands.png", objectPosition: "center 30%", opacity: 0.22 },
-  "/leaderboard": { src: "/scenes/crew-city.png", objectPosition: "center 40%", opacity: 0.2 },
+  // Empty for now: the old scenes (public/scenes) are orange and blue and
+  // fight the purple and gold brand look. Add wide purple scene art here
+  // when it arrives, e.g. "/mint": { src: "/scenes/mint.jpg", opacity: 0.5 }.
 };
 
 export function AppScene() {
