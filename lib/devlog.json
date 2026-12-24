@@ -1,5 +1,334 @@
 [
  {
+  "hash": "c5b1897",
+  "date": "2026-12-24",
+  "kind": "New",
+  "area": "Homepage",
+  "text": "The purple and gold look, 3D characters you can turn, and Astroworld up front"
+ },
+ {
+  "hash": "9dc037f",
+  "date": "2026-12-23",
+  "kind": "Faster",
+  "area": "astroworld",
+  "text": "A short way in, and nothing is seen being built"
+ },
+ {
+  "hash": "70aad61",
+  "date": "2026-12-23",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "A phone can hold the game: Arena-only matches, smaller textures, and a report when a visit dies"
+ },
+ {
+  "hash": "ea1570c",
+  "date": "2026-12-22",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "The start screen's sign-in button no longer competes with Fight now"
+ },
+ {
+  "hash": "898ce2c",
+  "date": "2026-12-22",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Read the account's Glory once more, after the game server's last retry"
+ },
+ {
+  "hash": "84cfc86",
+  "date": "2026-12-22",
+  "kind": "New",
+  "area": "Site",
+  "text": "Arena leaderboard and a Play Astroworld link"
+ },
+ {
+  "hash": "2667505",
+  "date": "2026-12-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Start screen, Arena matches on screen, Glory and crew tags"
+ },
+ {
+  "hash": "5378ff2",
+  "date": "2026-12-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "The site keeps Arena Glory, signs player passes and takes beta feedback"
+ },
+ {
+  "hash": "405ca42",
+  "date": "2026-12-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Arena match room with bots, player passes and signed match reports"
+ },
+ {
+  "hash": "84e3d5b",
+  "date": "2026-12-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Shared rules for Arena matches, bots, crews and Glory"
+ },
+ {
+  "hash": "996f83c",
+  "date": "2026-12-17",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Hold the rifle at the shoulder, not level with the face"
+ },
+ {
+  "hash": "cd3145f",
+  "date": "2026-12-15",
+  "kind": "Fix",
+  "area": "env",
+  "text": "Check each server secret when it is read, not all at once"
+ },
+ {
+  "hash": "358966e",
+  "date": "2026-12-15",
+  "kind": "New",
+  "area": "auth",
+  "text": "Sign in with Solflare, Jupiter and any other Solana wallet"
+ },
+ {
+  "hash": "b897788",
+  "date": "2026-12-13",
+  "kind": "Faster",
+  "area": "astroworld",
+  "text": "Hero builds merge their non-moving pieces into a few meshes"
+ },
+ {
+  "hash": "7fbc920",
+  "date": "2026-12-13",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Touch aim assist and a loading screen that covers the site header"
+ },
+ {
+  "hash": "a3b6da7",
+  "date": "2026-12-13",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Play on phones and tablets - two-thumb controls, full screen, phone HUD"
+ },
+ {
+  "hash": "02396c1",
+  "date": "2026-12-13",
+  "kind": "Faster",
+  "area": "astroworld",
+  "text": "Shader gate, parked matrices, lighter Low materials; rifle recoil and shake"
+ },
+ {
+  "hash": "061acab",
+  "date": "2026-12-13",
+  "kind": "New",
+  "area": "affiliate",
+  "text": "Brag links say they earn 10%, and a guest's referrals follow them to their wallet"
+ },
+ {
+  "hash": "0d52293",
+  "date": "2026-12-10",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Walk into the Neon Cantina - the Story Room behind the bar"
+ },
+ {
+  "hash": "9a8d26b",
+  "date": "2026-12-10",
+  "kind": "Fix",
+  "area": "Site",
+  "text": "Drop \"play-to-earn\" from titles and description; name the referral cookie in the privacy policy"
+ },
+ {
+  "hash": "95f119a",
+  "date": "2026-12-09",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Core Passport - something to do at each of the six Core venues"
+ },
+ {
+  "hash": "996ab72",
+  "date": "2026-12-09",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Graphics quality - Auto/High/Low, phones and weak GPUs start on Low"
+ },
+ {
+  "hash": "10617c8",
+  "date": "2026-12-08",
+  "kind": "New",
+  "area": "legal",
+  "text": "Link the Affiliate Program Terms from the panel and the Mint Terms from the footer"
+ },
+ {
+  "hash": "fa93de2",
+  "date": "2026-12-08",
+  "kind": "New",
+  "area": "legal",
+  "text": "Astrochimpz LLC terms of December 6, 2026 and NFT Mint & License Terms"
+ },
+ {
+  "hash": "adedfb5",
+  "date": "2026-12-08",
+  "kind": "Fix",
+  "area": "NFTs",
+  "text": "Properties collection uses the founders' artwork"
+ },
+ {
+  "hash": "1eddec9",
+  "date": "2026-12-08",
+  "kind": "Fix",
+  "area": "affiliate",
+  "text": "Credit the link owner when a buyer mints without signing in"
+ },
+ {
+  "hash": "0e25b85",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "People and moving lights at the two Core bars"
+ },
+ {
+  "hash": "65f67bf",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Marketing Station built from its NFT art, on air"
+ },
+ {
+  "hash": "5f24591",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Chapter 4, The Grand Prix - a rover lap of the wild"
+ },
+ {
+  "hash": "2789478",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "The Box built from its NFT art, whole and alive"
+ },
+ {
+  "hash": "41afa41",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "bank",
+  "text": "Guests see how to get an affiliate link on Safu Bank"
+ },
+ {
+  "hash": "3ab2834",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Landmarks at the named craters, with sky beams to steer by"
+ },
+ {
+  "hash": "f9a094e",
+  "date": "2026-12-05",
+  "kind": "Fix",
+  "area": "affiliate",
+  "text": "A staged split only counts for its own purchase and never above 10%"
+ },
+ {
+  "hash": "d21d293",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "affiliate",
+  "text": "Auto-pay open to every player, affiliates table becomes a block list"
+ },
+ {
+  "hash": "dcd45b0",
+  "date": "2026-12-05",
+  "kind": "Faster",
+  "area": "astroworld",
+  "text": "Far lots cost less; no shader stalls while loading"
+ },
+ {
+  "hash": "1e0f502",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Loft L09 built from its NFT art, whole and alive"
+ },
+ {
+  "hash": "408b015",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Founders Club II made whole and alive"
+ },
+ {
+  "hash": "91eda69",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "affiliate",
+  "text": "Affiliate_report view - per-affiliate records for the team in Supabase"
+ },
+ {
+  "hash": "219fb6e",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Founders Club II built from its NFT art"
+ },
+ {
+  "hash": "1e78b0a",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "affiliate",
+  "text": "Pay approved affiliates their 10% inside the purchase transaction"
+ },
+ {
+  "hash": "c58f47f",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "bank",
+  "text": "Affiliate panel on Safu Bank - link, referred pilots, buyers, 10% earned"
+ },
+ {
+  "hash": "e633bed",
+  "date": "2026-12-05",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Astrocorp HQ tower, plaza and rover compound at the Core"
+ },
+ {
+  "hash": "c382be8",
+  "date": "2026-11-27",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Core lots wear the Core's neon"
+ },
+ {
+  "hash": "8b9dfef",
+  "date": "2026-11-27",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "A failed download never takes down the page"
+ },
+ {
+  "hash": "852857d",
+  "date": "2026-11-27",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Gravity Well Lounge built from its NFT art"
+ },
+ {
+  "hash": "0483b4d",
+  "date": "2026-11-27",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Every lot gets its own name board; a failed model no longer crashes the game"
+ },
+ {
+  "hash": "04c3cd6",
+  "date": "2026-11-27",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "The world map shows the real land, with crater and mountain names"
+ },
+ {
   "hash": "00f0cc5",
   "date": "2026-11-27",
   "kind": "Fix",
@@ -35,11 +364,368 @@
   "text": "Record sales for wallets that never signed in; hide paid properties"
  },
  {
+  "hash": "0c8d26d",
+  "date": "2026-11-26",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Hero building lookup may be undefined (fixes preview build type error)"
+ },
+ {
+  "hash": "c8cbc24",
+  "date": "2026-11-26",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Neon Cantina \"Orbital Drift\" built from its NFT art"
+ },
+ {
+  "hash": "ea47f89",
+  "date": "2026-11-25",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Meshy foundry on The Belt's Foundry lot"
+ },
+ {
+  "hash": "502315c",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Real terrain - hills, ridges, craters and mountains"
+ },
+ {
+  "hash": "00ee568",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Vaults use the team's Meshy vault model"
+ },
+ {
+  "hash": "01409cd",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Chapter 3, The Games - the Arena, Caesar and trials"
+ },
+ {
+  "hash": "96f7c31",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Sound, objective markers and combat feedback"
+ },
+ {
+  "hash": "f4bb71f",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Seven more property types on the team's models"
+ },
+ {
+  "hash": "f0a130f",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Solar arrays use the team's solar panel models"
+ },
+ {
+  "hash": "7c936f5",
+  "date": "2026-11-22",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Chat button on phones"
+ },
+ {
+  "hash": "57fe039",
+  "date": "2026-11-22",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Phone layout"
+ },
+ {
+  "hash": "6431806",
+  "date": "2026-11-22",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "The server counts ammo and reloads"
+ },
+ {
+  "hash": "1c2a91b",
+  "date": "2026-11-22",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "World labels no longer crash or warn when they come and go"
+ },
+ {
+  "hash": "c761c18",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Chapter 2, The Sector 7 Manhunt, with faction reputation"
+ },
+ {
+  "hash": "f99071e",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "The story begins - opening briefing and Chapter 1, Arrival"
+ },
+ {
+  "hash": "86a2fa2",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "World map (M), roadside waystations and signposts, tidier signs"
+ },
+ {
+  "hash": "a573dc5",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Switch on rigged 3D models for 45 of the 47 characters"
+ },
+ {
+  "hash": "30fc6f0",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 13"
+ },
+ {
+  "hash": "6afac32",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 12"
+ },
+ {
+  "hash": "f07913a",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 11"
+ },
+ {
+  "hash": "16b686b",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 10"
+ },
+ {
+  "hash": "f46a8d3",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 9"
+ },
+ {
+  "hash": "738c255",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 8"
+ },
+ {
+  "hash": "93d0e16",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 7"
+ },
+ {
+  "hash": "5fcb03f",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 6"
+ },
+ {
+  "hash": "b411cac",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 5"
+ },
+ {
+  "hash": "ccfa1f8",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 4"
+ },
+ {
+  "hash": "5baa2cd",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 3"
+ },
+ {
+  "hash": "990a660",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 2"
+ },
+ {
+  "hash": "a92f85f",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "Roster character models, batch 1"
+ },
+ {
+  "hash": "5183e10",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Stand-ins retuned against the NFT art, roster gallery tab"
+ },
+ {
+  "hash": "1f23ab3",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Interactive properties, starports and boardable ships, Astroburger, newsstands everywhere"
+ },
+ {
+  "hash": "17abfd5",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Bigger map, first-person and face camera views, a truer Deezy"
+ },
+ {
+  "hash": "1f83983",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Astrophone Yellow Pages, edited for publishing"
+ },
+ {
+  "hash": "a0179cb",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Publish Astro-News issue #2187 in the Core kiosk"
+ },
+ {
+  "hash": "1f252c9",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Astro-News issue #2187, pages 8-13"
+ },
+ {
+  "hash": "5bbf680",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Astro-News issue #2187, pages 1-7"
+ },
+ {
+  "hash": "6a3d85a",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "The team's rovers and spaceships"
+ },
+ {
+  "hash": "b496083",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Weapon and mining kits, new consumables, news kiosk, load test"
+ },
+ {
+  "hash": "7421e36",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Talk to the NPCs; buildings stop bullets"
+ },
+ {
+  "hash": "af91efc",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Real buildings on the lots, NPCs on duty, pets in the Core"
+ },
+ {
+  "hash": "11bfb39",
+  "date": "2026-11-22",
+  "kind": "New",
+  "area": "assets",
+  "text": "The team's rigged characters, buildings, pets and Nutrition Cell, web-sized"
+ },
+ {
+  "hash": "787f734",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Economy items in the world + an item review gallery"
+ },
+ {
+  "hash": "005d788",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "assets",
+  "text": "The team's 13 economy item models, optimized for the web"
+ },
+ {
+  "hash": "f0364c5",
+  "date": "2026-11-21",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Reconnects that drop mid-handshake no longer strand players"
+ },
+ {
+  "hash": "0534a2b",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "server",
+  "text": "Players survive network blips; slower devices get time to join"
+ },
+ {
+  "hash": "9913ef4",
+  "date": "2026-11-21",
+  "kind": "Fix",
+  "area": "env",
+  "text": "Validate each server secret when it's read, not all at once"
+ },
+ {
   "hash": "d760ee4",
   "date": "2026-11-21",
   "kind": "New",
   "area": "Homepage",
   "text": "Live social proof, roadmap and launch-news sign-up"
+ },
+ {
+  "hash": "ba053c6",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Production builds connect to the hosted game server"
+ },
+ {
+  "hash": "8e634bc",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "server",
+  "text": "Production hosting setup for the game server on Fly.io"
+ },
+ {
+  "hash": "1459582",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "3D third-person world client at /astroworld"
+ },
+ {
+  "hash": "627f8c2",
+  "date": "2026-11-21",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Server-authoritative multiplayer world room"
  },
  {
   "hash": "ae2ed83",
