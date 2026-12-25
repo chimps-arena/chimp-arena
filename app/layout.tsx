@@ -40,6 +40,16 @@ const hudFont = Chakra_Petch({
   style: ["normal", "italic"],
 });
 
+// The picture a shared link shows (scripts/make-share-art.mjs). X, Telegram and
+// the rest keep their own copy of a picture until its address changes, so
+// raise the number when the picture is redrawn.
+const SHARE_PICTURE = {
+  url: "/og.jpg?v=2",
+  width: 1200,
+  height: 630,
+  alt: "Three Astrochimpz characters beside the crown mark and the words Astrochimpz, Chimp Arena",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   title: {
@@ -57,7 +67,7 @@ export const metadata: Metadata = {
     description:
       "Missions, rivalry and crew competition for the $CHIMP community. Fortune lies in the unknown.",
     siteName: "Astrochimpz",
-    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "Astrochimpz - Fortune lies in the unknown" }],
+    images: [SHARE_PICTURE],
   },
   twitter: {
     card: "summary_large_image",
@@ -65,7 +75,7 @@ export const metadata: Metadata = {
     title: "Astrochimpz · Space game on Solana",
     description:
       "Missions, rivalry and crew competition for the $CHIMP community. Fortune lies in the unknown.",
-    images: ["/og.jpg"],
+    images: [SHARE_PICTURE],
   },
 };
 
