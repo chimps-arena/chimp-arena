@@ -272,7 +272,15 @@
       "Heavy_Hammer_Swing",
       "Idle",
       "Regular_Jump",
-      "victory"
+      "victory",
+      "Rifle_Back",
+      "Rifle_Run",
+      "Crouch_Walk",
+      "Reload",
+      "Death",
+      "Rifle_Idle",
+      "Rifle_Jog",
+      "Death_Forward"
     ]
   },
   "rare-senex": {

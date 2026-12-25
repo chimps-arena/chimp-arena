@@ -10,14 +10,32 @@
  * directly with Node's built-in TypeScript support.
  */
 
-export type ClipRole = "idle" | "walk" | "run" | "crouch" | "jump" | "rifleIdle" | "rifleWalk" | "fire" | "death" | "drive";
+export type ClipRole =
+  | "idle"
+  | "walk"
+  | "run"
+  | "crouch"
+  | "jump"
+  | "rifleIdle"
+  | "rifleWalk"
+  | "rifleRun"
+  | "rifleBack"
+  | "reload"
+  | "fire"
+  | "death"
+  | "deathFront"
+  | "drive";
 
 /** Checked in order: the first matching rule wins, so specific ones come first. */
 const RULES: [ClipRole, RegExp][] = [
+  ["deathFront", /(death|dying).*(forward|front)/i],
   ["death", /death|dying|die\b/i],
   ["drive", /driv|sitting|seated/i],
+  ["reload", /reload/i],
   ["fire", /fire|shoot/i],
-  ["rifleWalk", /(rifle|aim|gun).*(walk|run|strafe)|(walk|run|strafe).*(rifle|aim|gun)/i],
+  ["rifleBack", /(rifle|aim|gun).*back|back.*(rifle|aim|gun)/i],
+  ["rifleRun", /(rifle|aim|gun).*(run|sprint|charge)|(run|sprint|charge).*(rifle|aim|gun)/i],
+  ["rifleWalk", /(rifle|aim|gun).*(walk|jog|strafe)|(walk|jog|strafe).*(rifle|aim|gun)/i],
   ["rifleIdle", /rifle|aim|gun/i],
   ["crouch", /crouch/i],
   ["jump", /jump/i],
@@ -34,7 +52,7 @@ export function clipRole(name: string): ClipRole | null {
 /** A model must have these to be usable at all. */
 export const REQUIRED_ROLES: ClipRole[] = ["idle", "walk"];
 /** Nice to have - the game falls back to the nearest move without them. */
-export const OPTIONAL_ROLES: ClipRole[] = ["run", "crouch", "jump", "rifleIdle", "rifleWalk", "death", "drive"];
+export const OPTIONAL_ROLES: ClipRole[] = ["run", "crouch", "jump", "rifleIdle", "rifleWalk", "rifleRun", "rifleBack", "reload", "death", "deathFront", "drive"];
 
 /** When a role's clip is missing, play this one instead. */
 export const FALLBACK: Record<ClipRole, ClipRole | null> = {
@@ -45,8 +63,12 @@ export const FALLBACK: Record<ClipRole, ClipRole | null> = {
   jump: "idle",
   rifleIdle: "idle",
   rifleWalk: "walk",
+  rifleRun: "run",
+  rifleBack: "rifleWalk",
+  reload: "rifleIdle",
   fire: "rifleIdle",
   death: "idle",
+  deathFront: "death",
   drive: "idle",
 };
 
@@ -60,12 +82,18 @@ export function mapClips(names: string[]): Partial<Record<ClipRole, string>> {
   return out;
 }
 
-/** Follow the fallback chain until a role the model actually has. */
-export function resolveRole(role: ClipRole, have: Partial<Record<ClipRole, string>>): string | null {
+/** Follow the fallback chain until a move the model actually has: that move, or null. */
+export function resolveAs(role: ClipRole, have: Partial<Record<ClipRole, string>>): ClipRole | null {
   let r: ClipRole | null = role;
   while (r) {
-    if (have[r]) return have[r]!;
+    if (have[r]) return r;
     r = FALLBACK[r];
   }
   return null;
+}
+
+/** Follow the fallback chain until a role the model actually has. */
+export function resolveRole(role: ClipRole, have: Partial<Record<ClipRole, string>>): string | null {
+  const as = resolveAs(role, have);
+  return as ? have[as]! : null;
 }

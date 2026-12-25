@@ -282,6 +282,7 @@ function RemoteChimp({ player, bubble }: { player: NetPlayer; bubble?: string })
     const p = pose.current;
     p.speed = Math.hypot(vx, vz);
     p.forward = vx * Math.sin(g.rotation.y) + vz * Math.cos(g.rotation.y);
+    p.strafe = vx * Math.cos(g.rotation.y) - vz * Math.sin(g.rotation.y);
     p.y = Math.max(0, g.position.y - groundHere);
     p.crouch = player.crouch;
     p.pitch = player.pitch;
@@ -451,6 +452,7 @@ function stepLocal(c: LocalCtx, rawDt: number) {
 
   let speedNow = 0;
   let forwardNow = 0;
+  let strafeNow = 0;
   if (rover) {
     // Tank controls; the camera swings in behind the rover's heading.
     st.heading -= strafe * ROVER_TURN * dt * (fwd < 0 ? -1 : 1);
@@ -478,6 +480,7 @@ function stepLocal(c: LocalCtx, rawDt: number) {
     st.z += vz * dt;
     speedNow = Math.hypot(vx, vz);
     forwardNow = mz * pace;
+    strafeNow = -mx * pace; // the body's own left is positive; the stick's right is
     st.heading = st.yaw;
     if (st.y <= 0.001 && speedNow > 0.5) {
       st.stepDist += speedNow * dt;
@@ -601,6 +604,8 @@ function stepLocal(c: LocalCtx, rawDt: number) {
   const p = poseIn;
   p.speed = speedNow;
   p.forward = forwardNow;
+  p.strafe = strafeNow;
+  p.reloading = reloading && armed;
   p.y = st.y;
   p.crouch = st.crouch && !rover;
   p.armed = armed;
