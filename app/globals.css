@@ -1121,11 +1121,11 @@ a.pillar:focus-visible {
 @keyframes cast-rise {
   from {
     opacity: 0;
-    translate: -50% 26px;
+    translate: 0 26px;
   }
   to {
     opacity: 1;
-    translate: -50% 0;
+    translate: 0 0;
   }
 }
 /* name plate across the bottom of each frame */
@@ -1140,8 +1140,11 @@ a.pillar:focus-visible {
   gap: 0.1rem;
   padding: 0.28rem 0.5rem 0.32rem;
   white-space: nowrap;
-  translate: -50% 0;
-  transform: skewX(-7deg);
+  /* Centred inside `transform`, not with a `translate` beside it: the build
+     drops a `translate` that shares a rule with a `transform`. The entrance
+     animation used to put it back, so only visitors with motion reduced (no
+     animation) saw the plates sit half their width to the right. */
+  transform: translateX(-50%) skewX(-7deg);
   background: color-mix(in srgb, var(--background) 86%, transparent);
   border: 1px solid color-mix(in srgb, var(--tint, var(--neon)) 65%, transparent);
   box-shadow: 0 0 18px -6px var(--tint, var(--neon));
