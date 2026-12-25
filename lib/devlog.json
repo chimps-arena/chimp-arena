@@ -1,5 +1,12 @@
 [
  {
+  "hash": "8166963",
+  "date": "2026-12-25",
+  "kind": "Fix",
+  "area": "Homepage",
+  "text": "The page stays inside the screen on phones, and the header's Connect stays one small button"
+ },
+ {
   "hash": "c5b1897",
   "date": "2026-12-24",
   "kind": "New",
