@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { PageHeader, SectionHeader, tint } from "@/components/hud";
 import { DEVLOG_COOKIE, devlogPosts, devlogTasks, devlogToken, tokenValid, type DevlogTask } from "@/lib/devlog";
+import { feedbackLately } from "@/lib/astroworld/feedback-store";
 import shipped from "@/lib/devlog.json";
 import { DevlogImageInput } from "@/components/devlog-image-input";
 import { addTask, attachImages, completeTask, lockDevlog, reopenTask, unlockDevlog } from "./actions";
@@ -254,16 +256,22 @@ export default async function DevlogPage({
     return <Locked wrong={params.wrong === "1"} configured={devlogToken() !== null} />;
   }
 
-  const [posts, tasks] = await Promise.all([devlogPosts(), devlogTasks()]);
+  // What came in from the Astroworld beta in the last day, for the button that leads to it.
+  const [posts, tasks, fresh] = await Promise.all([devlogPosts(), devlogTasks(), feedbackLately()]);
   const byDate = new Map<string, typeof shipped>();
   for (const e of shipped) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
 
   return (
     <div className="hud mx-auto flex max-w-6xl flex-col gap-8">
       <PageHeader kicker="Team only · progress" title="Dev log" blurb="The team's to-do list, written updates on what's happening and what's needed, then everything that has shipped.">
-        <form action={lockDevlog}>
-          <button className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">Lock</button>
-        </form>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/devlog/feedback" className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">
+            Beta feedback{fresh ? ` · ${fresh.people + fresh.auto} in 24 h` : ""}
+          </Link>
+          <form action={lockDevlog}>
+            <button className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">Lock</button>
+          </form>
+        </div>
       </PageHeader>
 
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-6">

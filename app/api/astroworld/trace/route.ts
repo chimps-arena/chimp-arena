@@ -23,6 +23,8 @@ const STAGE: Record<string, string> = {
   playing: "while playing",
 };
 const KINDS = new Set(["closed", "error", "graphics-lost"]);
+/** The site as a developer runs it: localhost or a loopback address, with or without a port. */
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
 const num = (v: unknown, max: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(max, Math.round(v * 100) / 100) : null);
 const str = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -45,6 +47,9 @@ export async function POST(req: Request) {
   const kind = typeof body.kind === "string" && KINDS.has(body.kind) ? body.kind : null;
   const stage = typeof body.stage === "string" && body.stage in STAGE ? body.stage : null;
   if (!kind || !stage) return NextResponse.json({ error: "invalid report" }, { status: 400 });
+  // A copy of the site running on a developer's own machine shares the real table. Its reports
+  // (test runs, half-built code) are not players' and would bury theirs on /devlog/feedback.
+  if (LOCAL_HOST.test(req.headers.get("host") ?? "")) return NextResponse.json({ ok: true, kept: false });
 
   const db = supabaseAdmin();
   const since = new Date(Date.now() - BURST_WINDOW_MS).toISOString();
