@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Connection } from "@solana/web3.js";
+import type { Connection } from "@solana/web3.js";
 import { CheckCircle2, XCircle, Loader2, ExternalLink, X } from "lucide-react";
 import { chainEndpoint, explorerTx } from "@/lib/chain/connection";
 
@@ -36,11 +36,22 @@ const Ctx = createContext<TxTrackerState | null>(null);
  */
 export function TxTrackerProvider({ children }: { children: React.ReactNode }) {
   const [txs, setTxs] = useState<TrackedTx[]>([]);
-  const connRef = useRef<Connection | null>(null);
+  const connRef = useRef<Promise<Connection> | null>(null);
   const seq = useRef(0);
 
+  // The chain library is fetched the first time a transaction is tracked. This provider sits
+  // in the site layout, so importing it at the top sent that library to every visitor of every
+  // page; a page that sends transactions has it loaded already, and gets it at once.
   const getConn = useCallback(() => {
-    if (!connRef.current) connRef.current = new Connection(chainEndpoint(), "confirmed");
+    if (!connRef.current) {
+      connRef.current = import("@solana/web3.js")
+        .then(({ Connection }) => new Connection(chainEndpoint(), "confirmed"))
+        .catch((e: unknown) => {
+          // A download that failed is tried again by the next transaction.
+          connRef.current = null;
+          throw e;
+        });
+    }
     return connRef.current;
   }, []);
 
@@ -50,10 +61,10 @@ export function TxTrackerProvider({ children }: { children: React.ReactNode }) {
       const entry: TrackedTx = { id, signature, label, state: "pending" };
       setTxs((prev) => [entry, ...prev].slice(0, 8));
 
-      const conn = getConn();
       let cancelled = false;
       (async () => {
         try {
+          const conn = await getConn();
           const result = await conn.confirmTransaction(signature, "confirmed");
           if (cancelled) return;
           const finalState: TxState = result.value.err ? "failed" : "confirmed";

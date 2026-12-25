@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import bs58 from "bs58";
 import { Buffer } from "buffer";
-import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { useSession } from "@/components/session-provider";
 import {
   connectPhantom,
@@ -18,7 +17,7 @@ import { needsDeeplink, openInPhantomBrowser } from "@/lib/phantom-deeplink";
 type Status = "idle" | "connecting" | "signing" | "verifying" | "error";
 type Method = "message" | "tx";
 
-const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+const MEMO_PROGRAM = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 // A Ledger waits for button presses on the device - give signing far longer
 // than the 15 s "is Phantom stuck?" timeout used for connect.
 const SIGN_TIMEOUT_MS = 120_000;
@@ -94,8 +93,11 @@ export function WalletConnect({
         if (method === "tx") {
           // Memo-only transaction carrying the sign-in text. Signed, never
           // sent - see verifySignInTransaction for what the server accepts.
+          // The chain library is fetched here, for the one sign-in path that builds a transaction:
+          // this button is in the header of every page, and nobody else needs it.
+          const { PublicKey, Transaction, TransactionInstruction } = await import("@solana/web3.js");
           const tx = new Transaction({ feePayer: new PublicKey(address), recentBlockhash: blockhash }).add(
-            new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [], data: Buffer.from(message, "utf8") }),
+            new TransactionInstruction({ programId: new PublicKey(MEMO_PROGRAM), keys: [], data: Buffer.from(message, "utf8") }),
           );
           const signed = await withPhantomTimeout(provider.signTransaction(tx), "sign in", SIGN_TIMEOUT_MS);
           proof = { transaction: signed.serialize({ requireAllSignatures: true, verifySignatures: false }).toString("base64") };
