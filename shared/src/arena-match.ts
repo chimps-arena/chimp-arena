@@ -25,7 +25,30 @@ export const ARENA_MATCH = {
   resultsMs: 12_000,
   /** Shorter than the open world's: a match keeps moving. */
   respawnMs: 2000,
+  /**
+   * A fighter who has just joined can't be hurt, or picked by a bot, while
+   * their game is still loading the ring: until their client says it is
+   * showing the match (ARENA_READY), and for this long at the very most.
+   * The room publishes the figure in its state as `shieldMs`.
+   */
+  loadShieldMs: 12_000,
+  /** After that message: a moment to look around before anyone can hurt them. */
+  readyGraceMs: 1500,
+  /** The shield also ends once they fire, or have walked this many metres from where they were put. */
+  shieldLeash: 2,
 } as const;
+
+/**
+ * Client -> server, no payload: the match is on my screen now (the loading
+ * screen has lifted).
+ *
+ * Only ever sent to a room whose state says it shields new fighters
+ * (`shieldMs` above zero). A room drops any player who sends a message it has
+ * no handler for, and the site and the game server are released separately:
+ * for a while one is newer than the other, and a newer game must not get
+ * every player thrown out of an older room.
+ */
+export const ARENA_READY = "ready";
 
 /** "" outside a match room (the open world). */
 export type ArenaPhase = "" | "waiting" | "countdown" | "live" | "results";

@@ -84,9 +84,19 @@ interface MatchState {
   secondsLeft?: number;
   winner?: string;
   killTarget?: number;
+  shieldMs?: number;
   players?: { get(id: string): MatchPlayer | undefined; forEach(cb: (p: MatchPlayer, id: string) => void): void; size: number };
 }
 const stateOf = (room: Room) => room.state as MatchState;
+
+/**
+ * Does this room shield a fighter whose game is still loading, and so want to be told when the
+ * match is on screen (shared ARENA_READY)? A room running older code does not say so, and must
+ * not be told: it would drop the player for sending a message it does not know.
+ */
+export function wantsReady(room: Room): boolean {
+  return (stateOf(room).shieldMs ?? 0) > 0;
+}
 
 /** In a match room the rifle only fires while the match is live (the server enforces the same). */
 export function fireAllowed(room: Room): boolean {

@@ -28,6 +28,9 @@ import * as THREE from "three";
 let files = 0;
 let gate = 0;
 let watching = false;
+/** Files asked for and files finished since the last loading screen went up (see loadCount). */
+let asked = 0;
+let finished = 0;
 
 function watch() {
   if (watching) return;
@@ -37,14 +40,26 @@ function watch() {
   const end = m.itemEnd;
   m.itemStart = (url: string) => {
     files++;
+    asked++;
     start(url);
   };
   // A failed file ends here too (the manager calls itemError, then itemEnd).
   m.itemEnd = (url: string) => {
     files = Math.max(0, files - 1);
+    finished++;
     end(url);
   };
 }
+
+/** A loading screen has just gone up: count its files from here. Those already on their way count as asked for. */
+export function resetLoadCount() {
+  watch();
+  asked = files;
+  finished = 0;
+}
+
+/** How far the loading behind the current screen is, in files (a model's pictures each count as one). */
+export const loadCount = () => ({ asked, finished });
 
 /** The shader gate's count of things not shown yet (shader-gate.tsx, every frame). */
 export function reportGate(waiting: number) {

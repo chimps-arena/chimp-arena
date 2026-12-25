@@ -118,7 +118,9 @@ describe("passes in the rooms", () => {
 
   it("an Arena spectator keeps their crew when a fighter's place comes free", async () => {
     const real = { ...ArenaRoom.timings };
-    ArenaRoom.timings = { countdownMs: 60_000, liveMs: 60_000, resultsMs: 600, respawnMs: 300 };
+    // A short match: a freed place is handed over when the room is waiting or a match has ended,
+    // so the spectator is seated within a second or two whatever phase the leave lands in.
+    ArenaRoom.timings = { countdownMs: 300, liveMs: 600, resultsMs: 300, respawnMs: 300, loadShieldMs: 0 };
     try {
       const room = await colyseus.createRoom("arena");
       const server = colyseus.getRoomById<State>(room.roomId);

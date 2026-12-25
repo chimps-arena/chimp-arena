@@ -7,6 +7,7 @@ import {
   ARENA,
   ARENA_BOTS,
   ARENA_MATCH,
+  ARENA_READY,
   arenaMatchCovers,
   arenaPieces,
   arenaSpawns,
@@ -62,7 +63,7 @@ describe("ArenaRoom (Arena matches)", () => {
     await colyseus.shutdown();
   });
   beforeEach(() => {
-    ArenaRoom.timings = { countdownMs: 400, liveMs: 60_000, resultsMs: 600, respawnMs: 300 };
+    ArenaRoom.timings = { countdownMs: 400, liveMs: 60_000, resultsMs: 600, respawnMs: 300, loadShieldMs: 0 };
     // These are the rules between real players: no bots in the ring.
     ArenaRoom.botFill = 0;
   });
@@ -88,7 +89,7 @@ describe("ArenaRoom (Arena matches)", () => {
   });
 
   it("holsters weapons until the match is live", async () => {
-    ArenaRoom.timings = { countdownMs: 1500, liveMs: 60_000, resultsMs: 600, respawnMs: 300 };
+    ArenaRoom.timings = { countdownMs: 1500, liveMs: 60_000, resultsMs: 600, respawnMs: 300, loadShieldMs: 0 };
     const room = await colyseus.createRoom("arena");
     const server = colyseus.getRoomById<State>(room.roomId);
     const a = await colyseus.connectTo(room, { name: "Ace" });
@@ -204,6 +205,78 @@ describe("ArenaRoom (Arena matches)", () => {
     expect(server.state.players.size).toBe(ARENA_MATCH.maxFighters);
   });
 
+  /** A match that is live, with Ace out in the open three metres from a third fighter who has only just joined. */
+  async function lateArrival(shieldMs = 8000) {
+    ArenaRoom.timings = { countdownMs: 300, liveMs: 60_000, resultsMs: 600, respawnMs: 300, loadShieldMs: shieldMs };
+    const room = await colyseus.createRoom("arena");
+    const server = colyseus.getRoomById<State>(room.roomId);
+    const a = await colyseus.connectTo(room, { name: "Ace" });
+    await colyseus.connectTo(room, { name: "Bolt" });
+    await waitFor(() => server.state.phase === "live");
+    const c = await colyseus.connectTo(room, { name: "Late" });
+    await waitFor(() => server.state.players.has(c.sessionId));
+    const pa = server.state.players.get(a.sessionId)!;
+    const pc = server.state.players.get(c.sessionId)!;
+    // Ace stands between the newcomer and the middle of the ring: open sand, nothing in the way.
+    const far = Math.hypot(ARENA.x - pc.x, ARENA.z - pc.z);
+    pa.x = pc.x + ((ARENA.x - pc.x) / far) * 3;
+    pa.z = pc.z + ((ARENA.z - pc.z) / far) * 3;
+    const shots: HubShotBroadcast[] = [];
+    a.onMessage("shot", (s: HubShotBroadcast) => shots.push(s));
+    const shootLate = async () => {
+      a.send("shoot", aimAt(pa, pc));
+      await sleep(FIRE_INTERVAL_MS + 40);
+    };
+    return { a, c, pa, pc, shots, shootLate };
+  }
+
+  it("lets nobody hurt a fighter whose match is still loading, until their game says it is on screen", async () => {
+    const { c, pc, shots, shootLate } = await lateArrival();
+    // The room says in its state that it shields: the game only tells a room that does (an older one would drop it for the message).
+    await waitFor(() => (c.state as { shieldMs?: number }).shieldMs === 8000);
+    await shootLate();
+    await shootLate();
+    expect(pc.hp).toBe(MAX_HP);
+    // The shots are drawn for everyone, and none of them counts as a hit.
+    await waitFor(() => shots.length === 2);
+    expect(shots.every((s) => s.hit === null)).toBe(true);
+
+    // The loading screen lifts: a moment's grace to look around, and then they can be hit.
+    c.send(ARENA_READY);
+    await sleep(200);
+    await shootLate();
+    expect(pc.hp).toBe(MAX_HP);
+    await sleep(ARENA_MATCH.readyGraceMs);
+    await shootLate();
+    expect(pc.hp).toBe(MAX_HP - SHOT_DAMAGE);
+  });
+
+  it("ends the loading shield the moment that fighter fires or walks off", async () => {
+    const first = await lateArrival();
+    // Firing: they are plainly playing.
+    first.c.send("shoot", aimAt(first.pc, first.pa));
+    await sleep(FIRE_INTERVAL_MS + 40);
+    await first.shootLate();
+    expect(first.pc.hp).toBe(MAX_HP - SHOT_DAMAGE);
+
+    // Walking: further than the leash from where the room put them.
+    const second = await lateArrival();
+    const away = Math.hypot(second.pc.x - second.pa.x, second.pc.z - second.pa.z);
+    second.pc.x += ((second.pc.x - second.pa.x) / away) * (ARENA_MATCH.shieldLeash + 0.5);
+    second.pc.z += ((second.pc.z - second.pa.z) / away) * (ARENA_MATCH.shieldLeash + 0.5);
+    await second.shootLate();
+    expect(second.pc.hp).toBe(MAX_HP - SHOT_DAMAGE);
+  });
+
+  it("ends the loading shield by itself when that fighter's game never says it is ready", async () => {
+    const { pc, shootLate } = await lateArrival(700);
+    await shootLate();
+    expect(pc.hp).toBe(MAX_HP);
+    await sleep(700);
+    await shootLate();
+    expect(pc.hp).toBe(MAX_HP - SHOT_DAMAGE);
+  });
+
   it("refuses rovers", async () => {
     const room = await colyseus.createRoom("arena");
     const server = colyseus.getRoomById<State>(room.roomId);
@@ -228,7 +301,7 @@ describe("ArenaRoom with bots", () => {
     await colyseus.shutdown();
   });
   beforeEach(() => {
-    ArenaRoom.timings = { countdownMs: 400, liveMs: 60_000, resultsMs: 600, respawnMs: 300 };
+    ArenaRoom.timings = { countdownMs: 400, liveMs: 60_000, resultsMs: 600, respawnMs: 300, loadShieldMs: 0 };
     ArenaRoom.botFill = ARENA_BOTS.fill;
   });
 
@@ -324,6 +397,23 @@ describe("ArenaRoom with bots", () => {
     expect(total).toBeGreaterThanOrEqual(2);
     await waitFor(() => [...server.state.players.values()].every((p) => p.alive), 5000);
   }, 60_000);
+
+  it("bots leave a fighter alone while that fighter's match is still loading", async () => {
+    ArenaRoom.timings = { countdownMs: 300, liveMs: 60_000, resultsMs: 600, respawnMs: 300, loadShieldMs: 2500 };
+    const room = await colyseus.createRoom("arena");
+    const server = colyseus.getRoomById<State>(room.roomId);
+    const me = await colyseus.connectTo(room, { name: "Solo" });
+    await waitFor(() => server.state.phase === "live");
+    const mine = server.state.players.get(me.sessionId)!;
+    const minds = (server as unknown as { bots: Map<string, { targetId: string | null }> }).bots;
+    // Standing still at the spawn with the shield up: no bot is after them, and nothing hurts them.
+    for (let i = 0; i < 15; i++) {
+      await sleep(100);
+      expect([...minds.values()].some((m) => m.targetId === me.sessionId)).toBe(false);
+    }
+    expect(mine.hp).toBe(MAX_HP);
+    expect(mine.deaths).toBe(0);
+  });
 
   it("a real player's shots hurt a bot like anyone else", async () => {
     const room = await colyseus.createRoom("arena");
@@ -448,7 +538,7 @@ describe("ArenaRoom match results", () => {
     await colyseus.shutdown();
   });
   beforeEach(() => {
-    ArenaRoom.timings = { countdownMs: 300, liveMs: 60_000, resultsMs: 600, respawnMs: 300 };
+    ArenaRoom.timings = { countdownMs: 300, liveMs: 60_000, resultsMs: 600, respawnMs: 300, loadShieldMs: 0 };
     ArenaRoom.botFill = 0;
     received.length = 0;
     setReportTarget({ url: `http://127.0.0.1:${(site.address() as AddressInfo).port}/api/astroworld/matches`, secret: SECRET });

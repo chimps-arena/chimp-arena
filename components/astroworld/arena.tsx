@@ -159,6 +159,46 @@ function tickTrial(t: number, meshes: (THREE.Object3D | null)[]) {
 const wallMat = new THREE.MeshStandardMaterial({ color: "#3a2f4f", metalness: 0.55, roughness: 0.4 });
 const trimMat = new THREE.MeshBasicMaterial({ color: "#f5b301", toneMapped: false });
 const standMat = new THREE.MeshStandardMaterial({ color: "#2a2438", metalness: 0.3, roughness: 0.7 });
+
+const MARQUEE_W = 20;
+const MARQUEE_H = 5;
+/** Height of the marquee's middle: its lower edge clears the gate's gold lintel. */
+const MARQUEE_Y = ARENA_WALL_HEIGHT + 5.6;
+const MARQUEE_FONT = '"Arial Black", "Segoe UI", system-ui, sans-serif';
+
+/**
+ * The arena's name board, painted once. It is a real board in the world, so
+ * walls and players can stand in front of it; the floating label it replaced
+ * was drawn over everything in view and sat behind the kill feed on phones.
+ */
+let marquee: THREE.MeshBasicMaterial | null = null;
+function marqueeMat() {
+  if (marquee) return marquee;
+  const W = 1024;
+  const H = 256;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#1a0f2e";
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = "#f5b301";
+  g.lineWidth = 10;
+  g.strokeRect(9, 9, W - 18, H - 18);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = "#fcd34d";
+  g.font = `900 124px ${MARQUEE_FONT}`;
+  g.fillText("THE ARENA", W / 2, 106, W - 80);
+  g.fillStyle = "rgba(255,255,255,0.85)";
+  g.font = `700 32px ${MARQUEE_FONT}`;
+  g.fillText("BLOOD   ·   SKILL   ·   GLORY", W / 2, 204, W - 80);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  marquee = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+  return marquee;
+}
 const floorMat = new THREE.MeshStandardMaterial({ color: "#8a6a4a", roughness: 0.95 });
 const droneMat = new THREE.MeshStandardMaterial({ color: "#1a1a22", metalness: 0.8, roughness: 0.25, emissive: "#ef4444", emissiveIntensity: 0.6 });
 const droneEye = new THREE.MeshBasicMaterial({ color: "#ff4d4d", toneMapped: false });
@@ -263,12 +303,22 @@ export function Arena() {
           </div>
         </Html>
         )}
-        <Html position={[0, ARENA_WALL_HEIGHT + 9, -ARENA.radius]} center distanceFactor={40} style={{ pointerEvents: "none" }}>
-          <div className="whitespace-nowrap rounded-lg border-2 border-amber-400 bg-[#1a0f2e]/90 px-4 py-2 text-center shadow-[0_0_30px_rgba(245,179,1,0.6)]">
-            <div className="text-2xl font-black tracking-widest text-amber-300">THE ARENA</div>
-            <div className="text-[10px] font-bold tracking-[0.3em] text-white/80">BLOOD · SKILL · GLORY</div>
-          </div>
-        </Html>
+        {/* the marquee over the north gate, readable from the sand and from the road outside */}
+        <group position={[0, 0, -ARENA.radius]}>
+          {[-1, 1].map((s) => (
+            <mesh key={s} material={wallMat} position={[(s * segLen) / 2, MARQUEE_Y - 1.4, 0]} scale={[0.7, MARQUEE_H + 2.8, 0.9]}>
+              <boxGeometry />
+            </mesh>
+          ))}
+          <mesh material={wallMat} position={[0, MARQUEE_Y, 0]} scale={[MARQUEE_W + 0.5, MARQUEE_H + 0.5, 1]}>
+            <boxGeometry />
+          </mesh>
+          {[0, Math.PI].map((ry) => (
+            <mesh key={ry} material={marqueeMat()} position={[0, MARQUEE_Y, ry ? -0.52 : 0.52]} rotation={[0, ry, 0]} scale={[MARQUEE_W, MARQUEE_H, 1]}>
+              <planeGeometry />
+            </mesh>
+          ))}
+        </group>
       </group>
       {/* training drones (world space) */}
       {drones.map((_, i) => (

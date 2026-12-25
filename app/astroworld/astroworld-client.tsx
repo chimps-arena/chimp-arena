@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { preconnect } from "react-dom";
 import { markStage } from "@/components/astroworld/load-report";
 import { SERVER_URL } from "@/components/astroworld/server-url";
+import { SlowNote } from "@/components/astroworld/slow-note";
 import { useSession } from "@/components/session-provider";
 
 // While the game downloads. It already fills the window, like the game will,
@@ -15,6 +16,7 @@ const Placeholder = () => (
     <div className="text-center">
       <div className="text-sm font-black uppercase tracking-[0.3em] text-violet-200">Astroworld</div>
       <div className="mt-1 text-xs text-white/60">Loading the game…</div>
+      <SlowNote>Still downloading the game. On a slow connection the first visit can take a minute or more; the next one is much quicker.</SlowNote>
     </div>
   </div>
 );

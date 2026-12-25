@@ -30,6 +30,7 @@ import { reportMatch, reportingEnabled } from "../report";
 import {
   ARENA_BOTS,
   ARENA_MATCH,
+  ARENA_READY,
   CHARACTERS,
   MAG_SIZE,
   RELOAD_MS,
@@ -56,6 +57,7 @@ import {
   type BotOther,
   type Cover,
   type HubRespawnMessage,
+  type HubShootMessage,
   type MatchLine,
 } from "@chimp-arena/shared";
 import { HubPlayer, HubRoom } from "./HubRoom";
@@ -78,6 +80,7 @@ export class ArenaRoom extends HubRoom {
     liveMs: ARENA_MATCH.liveMs as number,
     resultsMs: ARENA_MATCH.resultsMs as number,
     respawnMs: ARENA_MATCH.respawnMs as number,
+    loadShieldMs: ARENA_MATCH.loadShieldMs as number,
   };
 
   /**
@@ -100,10 +103,23 @@ export class ArenaRoom extends HubRoom {
   closed = false;
   /** People in the room without a fighter's place, and what they joined with. */
   private watching = new Map<string, { client: Client; options: ArenaJoinOptions; wantsToFight: boolean; pass: PlayerPass | null }>();
+  /**
+   * Fighters who joined a moment ago and may still be looking at a loading
+   * screen: where they were put, and until when nobody can hurt them. Kept
+   * here and not in the room's state, so no client is told who is covered.
+   */
+  private shields = new WeakMap<HubPlayerT, { x: number; z: number; until: number }>();
 
   onCreate(): void {
     super.onCreate();
+    // The match is on this player's screen: a short grace, then they are fair game.
+    this.onMessage(ARENA_READY, (client) => {
+      const player = this.state.players.get(client.sessionId);
+      const shield = player && this.shields.get(player);
+      if (shield) shield.until = Math.min(shield.until, Date.now() + ARENA_MATCH.readyGraceMs);
+    });
     this.respawnMs = ArenaRoom.timings.respawnMs;
+    this.state.shieldMs = ArenaRoom.timings.loadShieldMs;
     this.state.phase = "waiting" satisfies ArenaPhase;
     this.state.killTarget = ARENA_MATCH.killTarget;
     this.clock.setInterval(() => this.tick(), TICK_MS);
@@ -118,6 +134,9 @@ export class ArenaRoom extends HubRoom {
     if (wantsToFight && this.state.players.size >= ARENA_MATCH.maxFighters) this.removeBot();
     if (wantsToFight && this.state.players.size < ARENA_MATCH.maxFighters) {
       super.onJoin(client, { name: options?.name, skin: options?.skin, pass: options?.pass });
+      // Their body is in the ring from now, and their screen may not show it for seconds yet.
+      const player = this.state.players.get(client.sessionId);
+      if (player && this.state.shieldMs > 0) this.shields.set(player, { x: player.x, z: player.z, until: Date.now() + this.state.shieldMs });
       this.syncDoor();
       return;
     }
@@ -215,7 +234,8 @@ export class ArenaRoom extends HubRoom {
     if (this.bots.size === 0) return;
 
     const everyone: BotOther[] = [];
-    this.state.players.forEach((p, id) => everyone.push({ id, x: p.x, y: p.y, z: p.z, crouch: p.crouch, alive: p.alive }));
+    // A fighter still behind their loading screen is nobody's target: to a bot they are not there yet.
+    this.state.players.forEach((p, id) => everyone.push({ id, x: p.x, y: p.y, z: p.z, crouch: p.crouch, alive: p.alive && !this.shielded(p) }));
     // Who each bot is after, so they spread out instead of all turning on one fighter.
     const after = new Map<string, number>();
     for (const mind of this.bots.values()) if (mind.targetId) after.set(mind.targetId, (after.get(mind.targetId) ?? 0) + 1);
@@ -276,6 +296,29 @@ export class ArenaRoom extends HubRoom {
     super.revive(sessionId, spot);
     const mind = this.bots.get(sessionId);
     if (mind) resetBotMind(mind);
+    // Moved by the room (a match starting), not by walking: the shield moves with them.
+    const player = this.state.players.get(sessionId);
+    const shield = player && this.shields.get(player);
+    if (player && shield) {
+      shield.x = player.x;
+      shield.z = player.z;
+    }
+  }
+
+  /** Whoever pulls a trigger is playing: their loading shield is over. */
+  protected fire(shooterId: string, msg: HubShootMessage): void {
+    const shooter = this.state.players.get(shooterId);
+    if (shooter) this.shields.delete(shooter);
+    super.fire(shooterId, msg);
+  }
+
+  /** Still covered by the loading shield: in time, and not yet walked away from where they were put. */
+  private shielded(player: HubPlayerT): boolean {
+    const shield = this.shields.get(player);
+    if (!shield) return false;
+    if (Date.now() < shield.until && Math.hypot(player.x - shield.x, player.z - shield.z) <= ARENA_MATCH.shieldLeash) return true;
+    this.shields.delete(player);
+    return false;
   }
 
   /* ------------------------------ the rules ------------------------------ */
@@ -292,8 +335,8 @@ export class ArenaRoom extends HubRoom {
     return this.state.phase === "live";
   }
 
-  protected canBeHurt(_target: HubPlayerT): boolean {
-    return this.state.phase === "live";
+  protected canBeHurt(target: HubPlayerT): boolean {
+    return this.state.phase === "live" && !this.shielded(target);
   }
 
   protected canStandAt(_player: HubPlayerT, x: number, z: number): boolean {

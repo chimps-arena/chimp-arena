@@ -111,6 +111,12 @@ export const HubRoomState = schema(
     /** Name of the last match's winner, shown with the results. */
     winner: t.string().default(""),
     killTarget: t.number().default(0),
+    /**
+     * How long, at the most, a match room shields a fighter whose game is still loading (ms).
+     * Above zero it also tells the game that this room wants ARENA_READY; a room without the
+     * field (older code) or at zero must never be sent it.
+     */
+    shieldMs: t.number().default(0),
   },
   "HubRoomState",
 );

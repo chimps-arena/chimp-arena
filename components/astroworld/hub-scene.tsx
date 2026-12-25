@@ -26,6 +26,7 @@ import {
   buildingCover,
   groundHeight,
   terrainBlockedAt,
+  ARENA_READY,
   inArena,
   type Cover,
   shotBlockedAt,
@@ -84,7 +85,7 @@ import { audioStore, setMuted, sfx, startAudio } from "./audio";
 import { Briefing, Story } from "./story";
 import { ObjectiveMarker, ObjectiveTracker } from "./objective";
 import { Arena, arenaShot, TrialHud } from "./arena";
-import { ArenaMatchCover, ArenaMatchHud, fireAllowed, isWatching, matchRoom, OPEN_WORLD, SpectatorCam, type Venue } from "./arena-match";
+import { ArenaMatchCover, ArenaMatchHud, fireAllowed, isWatching, matchRoom, OPEN_WORLD, SpectatorCam, wantsReady, type Venue } from "./arena-match";
 import { adjustRep, HIDEOUT, isDone, storyStore } from "./story-state";
 import { fetchNews, NEWS_SPOTS, NewsKiosk, type NewsIndex } from "./news";
 import { exchangeColliders } from "./items";
@@ -92,7 +93,8 @@ import { Effects, fx, RoverModel } from "./fx";
 import { GearModel, preloadGear } from "./gear";
 import { autoDropToLow, nextChoice, quality, qualityStore, setQualityChoice } from "./quality";
 import { ShaderGate } from "./shader-gate";
-import { loadingScreenUp, setLoadingScreen, useSceneSettled } from "./scene-ready";
+import { loadCount, loadingScreenUp, setLoadingScreen, useSceneSettled } from "./scene-ready";
+import { LoadingBar } from "./loading-bar";
 import { keepServerWarm, SERVER_URL } from "./server-url";
 import { distanceToViewer, inSight } from "./nearby";
 import { LightBudget } from "./light-budget";
@@ -896,6 +898,12 @@ function LocalPlayer({
 const HIT_SPARK = "#ff6a3d";
 
 const QA_HOOKS = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_AW_QA === "1";
+/**
+ * Roughly how many files each way in asks for, for its loading bar (loading-bar.tsx). A floor,
+ * not a promise: the bar counts the files it really sees and only uses this while it has seen fewer.
+ */
+const ARENA_FILES = 14;
+const WORLD_FILES = 150;
 
 /* ============================== buildings ============================== */
 
@@ -1496,7 +1504,7 @@ const World3D = memo(function World3D({
         // compile on the spot (seconds of stutter while the world loads).
         gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
         // Dev-only hooks for scripts/astroworld-snapshot.mjs (draw-call stats, perf experiments).
-        if (QA_HOOKS) Object.assign(window, { __awGl: gl, __awScene: scene });
+        if (QA_HOOKS) Object.assign(window, { __awGl: gl, __awScene: scene, __awLoad: loadCount });
         // A phone short of memory takes the graphics away before it closes the page.
         // Say so (HubScene shows a way back in) instead of leaving a frozen picture.
         gl.domElement.addEventListener("webglcontextlost", (e) => {
@@ -2195,6 +2203,13 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
     venue.where === "arena" ? 9_000 : 20_000,
     ids.length === 0 || (venue.where !== "arena" && lists < 2),
   );
+  // The match is on screen: tell the room. Until then (12 s at the most) it lets nobody hurt
+  // this player, who would otherwise be shot standing still behind the loading screen.
+  // Only a room that asks is told (wantsReady): one running older code has no handler for the
+  // message, and a room drops whoever sends it something it does not know.
+  useEffect(() => {
+    if (arrived && room && wantsReady(room)) room.send(ARENA_READY);
+  }, [arrived, room]);
   useEffect(() => {
     if (!matchNote) return;
     const t = setTimeout(() => setMatchNote(""), 6000);
@@ -2644,6 +2659,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
             <div className="gh-title text-2xl tracking-[0.25em] text-violet-100 drop-shadow-[0_0_16px_rgba(181,123,255,0.8)]">Astroworld</div>
             <div className="mt-1 text-xs text-white/60">{venue.where === "arena" ? "Walking out into the Arena…" : "Landing in the Core…"}</div>
           </div>
+          <LoadingBar key={trip} up={curtain} expect={venue.where === "arena" ? ARENA_FILES : WORLD_FILES} />
         </div>
       )}
 
