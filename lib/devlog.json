@@ -1,17 +1,10 @@
 [
  {
-  "hash": "9910135",
-  "date": "2026-12-25",
-  "kind": "Fix",
-  "area": "Homepage",
-  "text": "The hero's name plates stay under their frames when a visitor has motion reduced"
- },
- {
-  "hash": "9d7e42a",
+  "hash": "9822d63",
   "date": "2026-12-25",
   "kind": "New",
-  "area": "Homepage",
-  "text": "The hero shows the characters' NFT art, and it is sharp on every screen"
+  "area": "share",
+  "text": "The player share card in the purple and gold look, with the game's characters"
  },
  {
   "hash": "1fe54c8",
