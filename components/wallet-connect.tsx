@@ -173,6 +173,40 @@ export function WalletConnect({
   // Phone browser with no wallet inside it: reopen this page in a wallet
   // app's own browser, where the wallet is available.
   if (wallets.length === 0 && mobile) {
+    const reopenHelp = (
+      <p className="mt-2 text-xs text-muted">
+        Reopens this page inside the wallet app, then connect there. Using Jupiter or another wallet? Open
+        this site in that app&apos;s browser.
+      </p>
+    );
+    // Header (tablets, phones held sideways): one small button, and the two
+    // ways in open as a panel under it, like the wallet list does.
+    if (compact) {
+      return (
+        <div className={`relative ${className}`}>
+          <button
+            className={`btn ${tone} !px-4 !py-2 !text-[0.72rem]`}
+            aria-expanded={picking !== null}
+            onClick={() => setPicking((open) => (open ? null : "message"))}
+          >
+            {label}
+          </button>
+          {picking && (
+            <div className="hud-panel absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] p-3 text-left">
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-neon !px-3 !py-2 !text-[0.72rem]" onClick={openInPhantomBrowser}>
+                  Open in Phantom
+                </button>
+                <button className="btn btn-neon !px-3 !py-2 !text-[0.72rem]" onClick={openInSolflareBrowser}>
+                  Open in Solflare
+                </button>
+              </div>
+              {reopenHelp}
+            </div>
+          )}
+        </div>
+      );
+    }
     return (
       <div className={className}>
         <div className="flex flex-wrap gap-2">
@@ -184,10 +218,7 @@ export function WalletConnect({
           </button>
           {beside}
         </div>
-        <p className="mt-2 text-xs text-muted">
-          Reopens this page inside the wallet app, then connect there. Using Jupiter or another wallet? Open
-          this site in that app&apos;s browser.
-        </p>
+        {reopenHelp}
       </div>
     );
   }

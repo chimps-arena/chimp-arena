@@ -1018,6 +1018,27 @@ a.pillar:focus-visible {
   background: radial-gradient(closest-side, color-mix(in srgb, var(--neon) 60%, transparent), color-mix(in srgb, var(--neon) 16%, transparent) 55%, transparent 75%);
   filter: blur(12px);
 }
+/* On a narrow screen the outer figures' boxes reach past the edge of the
+   screen and would let the whole page slide sideways. Stretch the cast out to
+   the screen edges (the page's own padding: px-4, sm:px-6) and cut there.
+   Sideways only: heads still rise above their frames. */
+@media (max-width: 767px) {
+  .cast {
+    --edge: 1rem;
+    margin-inline: calc(-1 * var(--edge));
+    padding-inline: var(--edge);
+    overflow-x: clip;
+  }
+  .cast::before {
+    left: var(--edge);
+    right: var(--edge);
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .cast {
+    --edge: 1.5rem;
+  }
+}
 .cast-slot {
   --s: inherit;
   position: relative;

@@ -236,11 +236,11 @@ export default async function Home() {
         <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {CREWS.map((c, i) => (
             <Reveal key={c.slug} delay={i * 0.06}>
-              <div className="hud-panel group flex h-full items-center gap-3 p-4 transition duration-200 hover:-translate-y-1" style={tint(c.color)} title={c.blurb}>
+              <div className="hud-panel group flex h-full flex-col items-center gap-2 p-4 text-center transition duration-200 hover:-translate-y-1 sm:flex-row sm:gap-3 sm:text-left" style={tint(c.color)} title={c.blurb}>
                 <div className="shrink-0 transition group-hover:scale-110">
                   <CrewMark slug={c.slug} color={c.color} size={44} />
                 </div>
-                <div className="min-w-0 font-bold uppercase tracking-wider" style={{ color: c.color }}>
+                <div className="min-w-0 text-sm font-bold uppercase leading-tight tracking-wider sm:text-base" style={{ color: c.color }}>
                   {c.name}
                 </div>
               </div>
