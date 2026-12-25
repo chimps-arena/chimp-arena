@@ -1,0 +1,182 @@
+{
+  "chimp-1of1-cleopatra": {
+    "model": "/models/characters/chimp-1of1-cleopatra.glb",
+    "lite": "/models/characters/lite/chimp-1of1-cleopatra.glb"
+  },
+  "chimp-1of1-dex": {
+    "model": "/models/characters/chimp-1of1-dex.glb",
+    "lite": "/models/characters/lite/chimp-1of1-dex.glb"
+  },
+  "chimp-1of1-kill-boy-tommy": {
+    "model": "/models/characters/chimp-1of1-kill-boy-tommy.glb",
+    "lite": "/models/characters/lite/chimp-1of1-kill-boy-tommy.glb"
+  },
+  "chimp-1of1-lex": {
+    "model": "/models/characters/chimp-1of1-lex.glb",
+    "lite": "/models/characters/lite/chimp-1of1-lex.glb"
+  },
+  "chimp-1of1-napoleon": {
+    "model": "/models/characters/chimp-1of1-napoleon.glb",
+    "lite": "/models/characters/lite/chimp-1of1-napoleon.glb"
+  },
+  "rare-apex-rex": {
+    "model": "/models/characters/rare-apex-rex.glb",
+    "lite": "/models/characters/lite/rare-apex-rex.glb"
+  },
+  "rare-aria": {
+    "model": "/models/characters/rare-aria.glb",
+    "lite": "/models/characters/lite/rare-aria.glb"
+  },
+  "rare-ash-cold": {
+    "model": "/models/characters/rare-ash-cold.glb",
+    "lite": "/models/characters/lite/rare-ash-cold.glb"
+  },
+  "rare-atisha-the-b": {
+    "model": "/models/characters/rare-atisha-the-b.glb",
+    "lite": "/models/characters/lite/rare-atisha-the-b.glb"
+  },
+  "rare-bad-mike": {
+    "model": "/models/characters/rare-bad-mike.glb",
+    "lite": "/models/characters/lite/rare-bad-mike.glb"
+  },
+  "rare-bertha-brick-hit": {
+    "model": "/models/characters/rare-bertha-brick-hit.glb",
+    "lite": "/models/characters/lite/rare-bertha-brick-hit.glb"
+  },
+  "rare-caesar": {
+    "model": "/models/characters/rare-caesar.glb",
+    "lite": "/models/characters/lite/rare-caesar.glb"
+  },
+  "rare-deezy-chimp": {
+    "model": "/models/characters/rare-deezy-chimp.glb",
+    "lite": "/models/characters/lite/rare-deezy-chimp.glb"
+  },
+  "rare-ella": {
+    "model": "/models/characters/rare-ella.glb",
+    "lite": "/models/characters/lite/rare-ella.glb"
+  },
+  "rare-eva": {
+    "model": "/models/characters/rare-eva.glb",
+    "lite": "/models/characters/lite/rare-eva.glb"
+  },
+  "rare-foxtrot": {
+    "model": "/models/characters/rare-foxtrot.glb",
+    "lite": "/models/characters/lite/rare-foxtrot.glb"
+  },
+  "rare-isabella": {
+    "model": "/models/characters/rare-isabella.glb",
+    "lite": "/models/characters/lite/rare-isabella.glb"
+  },
+  "rare-kanuchi": {
+    "model": "/models/characters/rare-kanuchi.glb",
+    "lite": "/models/characters/lite/rare-kanuchi.glb"
+  },
+  "rare-lady-winter": {
+    "model": "/models/characters/rare-lady-winter.glb",
+    "lite": "/models/characters/lite/rare-lady-winter.glb"
+  },
+  "rare-lord-julian": {
+    "model": "/models/characters/rare-lord-julian.glb",
+    "lite": "/models/characters/lite/rare-lord-julian.glb"
+  },
+  "rare-lucian": {
+    "model": "/models/characters/rare-lucian.glb",
+    "lite": "/models/characters/lite/rare-lucian.glb"
+  },
+  "rare-major-mike": {
+    "model": "/models/characters/rare-major-mike.glb",
+    "lite": "/models/characters/lite/rare-major-mike.glb"
+  },
+  "rare-rambo": {
+    "model": "/models/characters/rare-rambo.glb",
+    "lite": "/models/characters/lite/rare-rambo.glb"
+  },
+  "rare-senex": {
+    "model": "/models/characters/rare-senex.glb",
+    "lite": "/models/characters/lite/rare-senex.glb"
+  },
+  "rare-soloman": {
+    "model": "/models/characters/rare-soloman.glb",
+    "lite": "/models/characters/lite/rare-soloman.glb"
+  },
+  "rare-victoria": {
+    "model": "/models/characters/rare-victoria.glb",
+    "lite": "/models/characters/lite/rare-victoria.glb"
+  },
+  "std-alena-the-wrench": {
+    "model": "/models/characters/std-alena-the-wrench.glb",
+    "lite": "/models/characters/lite/std-alena-the-wrench.glb"
+  },
+  "std-alisa": {
+    "model": "/models/characters/std-alisa.glb",
+    "lite": "/models/characters/lite/std-alisa.glb"
+  },
+  "std-asher": {
+    "model": "/models/characters/std-asher.glb",
+    "lite": "/models/characters/lite/std-asher.glb"
+  },
+  "std-astrogaurd-safu-security": {
+    "model": "/models/characters/std-astrogaurd-safu-security.glb",
+    "lite": "/models/characters/lite/std-astrogaurd-safu-security.glb"
+  },
+  "std-big-time-danny": {
+    "model": "/models/characters/std-big-time-danny.glb",
+    "lite": "/models/characters/lite/std-big-time-danny.glb"
+  },
+  "std-big-trader-joe": {
+    "model": "/models/characters/std-big-trader-joe.glb",
+    "lite": "/models/characters/lite/std-big-trader-joe.glb"
+  },
+  "std-billy-the-chimp": {
+    "model": "/models/characters/std-billy-the-chimp.glb",
+    "lite": "/models/characters/lite/std-billy-the-chimp.glb"
+  },
+  "std-castro": {
+    "model": "/models/characters/std-castro.glb",
+    "lite": "/models/characters/lite/std-castro.glb"
+  },
+  "std-dan-the-bolt": {
+    "model": "/models/characters/std-dan-the-bolt.glb",
+    "lite": "/models/characters/lite/std-dan-the-bolt.glb"
+  },
+  "std-dave-from-dock-7": {
+    "model": "/models/characters/std-dave-from-dock-7.glb",
+    "lite": "/models/characters/lite/std-dave-from-dock-7.glb"
+  },
+  "std-death": {
+    "model": "/models/characters/std-death.glb",
+    "lite": "/models/characters/lite/std-death.glb"
+  },
+  "std-drink-mixer": {
+    "model": "/models/characters/std-drink-mixer.glb",
+    "lite": "/models/characters/lite/std-drink-mixer.glb"
+  },
+  "std-lan-the-racecar-driver": {
+    "model": "/models/characters/std-lan-the-racecar-driver.glb",
+    "lite": "/models/characters/lite/std-lan-the-racecar-driver.glb"
+  },
+  "std-missy-wif-you": {
+    "model": "/models/characters/std-missy-wif-you.glb",
+    "lite": "/models/characters/lite/std-missy-wif-you.glb"
+  },
+  "std-pompus-the-first": {
+    "model": "/models/characters/std-pompus-the-first.glb",
+    "lite": "/models/characters/lite/std-pompus-the-first.glb"
+  },
+  "std-sneako": {
+    "model": "/models/characters/std-sneako.glb",
+    "lite": "/models/characters/lite/std-sneako.glb"
+  },
+  "std-techno-left-the-building": {
+    "model": "/models/characters/std-techno-left-the-building.glb",
+    "lite": "/models/characters/lite/std-techno-left-the-building.glb"
+  },
+  "std-undercover-dave": {
+    "model": "/models/characters/std-undercover-dave.glb",
+    "lite": "/models/characters/lite/std-undercover-dave.glb"
+  },
+  "std-weapon-specialist-ryan": {
+    "model": "/models/characters/std-weapon-specialist-ryan.glb",
+    "lite": "/models/characters/lite/std-weapon-specialist-ryan.glb"
+  }
+}

@@ -7,33 +7,39 @@
 @custom-variant short (@media (max-height: 520px));
 
 :root {
-  /* deep space base */
-  --background: #05060f;
-  --surface: #0c0e20;
-  --surface-2: #141733;
-  --border: #2b2f57;
-  --foreground: #eef0ff;
-  --muted: #9aa0c8;
+  /* deep space base, violet-black (brand look: purple and gold neon) */
+  --background: #06030e;
+  --surface: #0f0a1e;
+  --surface-2: #1a1232;
+  --border: #3b2c68;
+  --foreground: #f4f0ff;
+  --muted: #a9a1cc;
 
-  /* neon accents */
-  --accent: #ffd23f; /* banana — primary CTA */
-  --accent-2: #22d3ee; /* cyan — links, XP, live */
-  --accent-3: #f65ce8; /* magenta — highlights */
-  --accent-4: #4ade80; /* jungle green — success, crews */
-  --accent-violet: #8b5cf6;
+  /* brand pair: neon violet edges and light, gold for money and the main action */
+  --neon: #b57bff;
+  --gold: #ffc53d;
+
+  /* accents */
+  --accent: var(--gold); /* primary CTA */
+  --accent-2: var(--neon); /* links, XP, live */
+  --accent-3: #f65ce8; /* magenta: highlights, Rare */
+  --accent-4: #4ade80; /* green: success, crews */
+  --accent-violet: #7c6cff; /* blue-violet: a second purple that reads apart from --neon */
+  --accent-cyan: #38e1ff; /* sparing third colour: energy, rune light */
 
   --good: #34d77a;
   --bad: #ff5470;
 
-  --glow-cyan: 0 0 28px -6px rgba(34, 211, 238, 0.7);
+  --glow-cyan: 0 0 28px -6px rgba(181, 123, 255, 0.75); /* name kept; the light is violet now */
   --glow-magenta: 0 0 28px -6px rgba(246, 92, 232, 0.7);
-  --glow-yellow: 0 0 26px -6px rgba(255, 210, 63, 0.75);
+  --glow-yellow: 0 0 26px -6px rgba(255, 197, 61, 0.75);
 
-  /* HUD theme (see `.hud` below) */
-  --hud-amber: #ffc23a; /* banana pushed toward hazard amber */
-  --hud-cyan: #3be0ff;
-  --hud-edge: color-mix(in srgb, var(--hud-cyan) 26%, var(--border));
-  --hud-panel: color-mix(in srgb, #0c1124 90%, transparent);
+  /* HUD theme (see `.hud` below). The two names are older than the brand
+     look: --hud-cyan is the neon violet edge, --hud-amber is the gold. */
+  --hud-amber: var(--gold);
+  --hud-cyan: var(--neon);
+  --hud-edge: color-mix(in srgb, var(--neon) 34%, var(--border));
+  --hud-panel: color-mix(in srgb, #120a26 88%, transparent);
   --cut: 14px;
 }
 
@@ -79,9 +85,9 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(42rem 42rem at 12% -8%, rgba(139, 92, 246, 0.2), transparent 60%),
-    radial-gradient(38rem 38rem at 108% 4%, rgba(34, 211, 238, 0.16), transparent 58%),
-    radial-gradient(30rem 30rem at 78% 108%, rgba(246, 92, 232, 0.14), transparent 60%),
+    radial-gradient(46rem 42rem at 10% -8%, rgba(139, 92, 246, 0.3), transparent 60%),
+    radial-gradient(40rem 38rem at 108% 2%, rgba(214, 92, 246, 0.2), transparent 58%),
+    radial-gradient(34rem 30rem at 78% 108%, rgba(109, 70, 255, 0.2), transparent 60%),
     radial-gradient(1px 1px at 20% 30%, rgba(255, 255, 255, 0.9), transparent),
     radial-gradient(1px 1px at 68% 12%, rgba(255, 255, 255, 0.7), transparent),
     radial-gradient(1px 1px at 40% 78%, rgba(255, 255, 255, 0.65), transparent),
@@ -93,17 +99,26 @@ body::before {
     620px 620px, 620px 620px, 480px 480px, 800px 800px, 520px 520px, 700px 700px;
 }
 
-/* slow revolving nebula sweep - ambient motion, not a spotlight */
+/* slow revolving nebula sweep - ambient motion, not a spotlight.
+   A square wider than the screen's diagonal that fades out before its own
+   edge: a plain oversized box showed its straight side as a hard dark wedge
+   across the page whenever the turn brought a corner into view. */
 body::after {
   content: "";
   position: fixed;
-  inset: -25%;
+  left: 50%;
+  top: 50%;
+  width: 170vmax;
+  height: 170vmax;
+  margin: -85vmax 0 0 -85vmax;
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
   z-index: -1;
   pointer-events: none;
   background: conic-gradient(
     from 0deg at 50% 50%,
     transparent 0deg,
-    color-mix(in srgb, var(--accent-2) 14%, transparent) 70deg,
+    color-mix(in srgb, var(--neon) 13%, transparent) 70deg,
     transparent 150deg,
     color-mix(in srgb, var(--accent-3) 12%, transparent) 230deg,
     transparent 320deg,
@@ -253,7 +268,7 @@ h3 {
   cursor: not-allowed;
 }
 .btn-primary {
-  background: linear-gradient(180deg, #ffde6b, var(--accent));
+  background: linear-gradient(180deg, #ffe08a, var(--gold) 55%, #f0a916);
   color: #241a00;
 }
 .btn-primary:hover:not(:disabled) {
@@ -368,13 +383,13 @@ h3 {
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.5);
+    box-shadow: 0 0 0 0 rgba(181, 123, 255, 0.55);
   }
   70% {
-    box-shadow: 0 0 0 16px rgba(34, 211, 238, 0);
+    box-shadow: 0 0 0 16px rgba(181, 123, 255, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
+    box-shadow: 0 0 0 0 rgba(181, 123, 255, 0);
   }
 }
 .pulse-ring {
@@ -489,7 +504,7 @@ h3 {
     linear-gradient(var(--b), var(--b)) top right / 2px 16px no-repeat,
     linear-gradient(var(--b), var(--b)) bottom left / 16px 2px no-repeat,
     linear-gradient(var(--b), var(--b)) bottom left / 2px 16px no-repeat,
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 35%),
+    linear-gradient(180deg, color-mix(in srgb, var(--tint, var(--neon)) 9%, transparent), transparent 42%),
     var(--hud-panel);
   backdrop-filter: blur(12px);
 }
@@ -568,7 +583,7 @@ a.hud-panel:hover,
 }
 .hud-gauge-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--hud-cyan), var(--hud-amber));
+  background: linear-gradient(90deg, var(--accent-violet), var(--neon) 55%, var(--gold));
   -webkit-mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 9px);
   mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 9px);
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--hud-cyan) 60%, transparent));
@@ -647,7 +662,7 @@ a.hud-panel:hover,
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: #1d1400;
-  background: linear-gradient(180deg, #ffd56e, var(--hud-amber));
+  background: linear-gradient(180deg, #ffe08a, var(--gold) 55%, #f0a916);
   clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
   transition: filter 0.15s ease, transform 0.08s ease;
   cursor: pointer;
@@ -683,12 +698,719 @@ a.hud-panel:hover,
   }
 }
 
+/* ---------- arena look ----------
+   Pieces taken from the brand art: slanted neon-edged panels, chrome and
+   gold lettering. Used by the homepage; safe anywhere. */
+.arena-title {
+  font-family: var(--font-hud), var(--font-sans), sans-serif;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+/* the text keeps a solid colour where background-clip is missing */
+.metal-text {
+  color: #efe9ff;
+  filter: drop-shadow(0 2px 0 rgba(44, 18, 96, 0.95)) drop-shadow(0 0 22px rgba(181, 123, 255, 0.55));
+}
+.gold-text {
+  color: var(--gold);
+  filter: drop-shadow(0 0 14px rgba(255, 197, 61, 0.4));
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .metal-text {
+    background: linear-gradient(180deg, #ffffff 0%, #ebe4ff 36%, #a394d8 52%, #f3eeff 68%, #bba9f0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .gold-text {
+    background: linear-gradient(180deg, #fff3c4 0%, var(--gold) 48%, #e8950c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* parallelogram panel with a neon edge. --s is the slant; --tint the edge colour.
+   Same ring trick as .hud-panel: ::after is only the edge. */
+.slant {
+  --s: 28px;
+  --edge: color-mix(in srgb, var(--tint, var(--neon)) 70%, transparent);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--surface);
+  clip-path: polygon(var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%);
+}
+.slant::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--edge);
+  clip-path: polygon(
+    evenodd,
+    var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%, var(--s) 0,
+    calc(var(--s) + 1.5px) 2px, calc(100% - 3px) 2px,
+    calc(100% - var(--s) - 1.5px) calc(100% - 2px), 3px calc(100% - 2px),
+    calc(var(--s) + 1.5px) 2px
+  );
+  transition: background 0.2s ease;
+}
+/* a row of slanted panels that lock into each other */
+.slant-row {
+  --s: 28px;
+  --gap: 6px;
+  display: flex;
+}
+.slant-row > * {
+  --s: inherit;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.slant-row > * + * {
+  margin-left: calc(var(--gap) - var(--s));
+}
+/* outer glow has to sit on a wrapper: clip-path cuts a panel's own shadow */
+.slant-glow {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tint, var(--neon)) 45%, transparent));
+}
+
+/* art that fills a panel and drifts in slowly on hover */
+.panel-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+}
+a.pillar:hover .panel-art,
+a.pillar:focus-visible .panel-art {
+  transform: scale(1.06);
+  filter: brightness(1.12);
+}
+a.pillar:hover,
+a.pillar:focus-visible {
+  --edge: var(--tint, var(--neon));
+}
+.pillar-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    transparent 30%,
+    color-mix(in srgb, var(--background) 78%, transparent) 62%,
+    color-mix(in srgb, var(--background) 96%, transparent) 100%
+  );
+}
+/* pillar: lifts on hover; its one-line blurb only shows on hover or focus */
+a.pillar {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+a.pillar:hover,
+a.pillar:focus-visible {
+  transform: translateY(-8px);
+}
+.pillar-blurb {
+  display: block;
+  opacity: 0;
+  overflow: hidden;
+  max-height: 0;
+  transition: max-height 0.35s ease, opacity 0.3s ease;
+}
+.pillar:hover .pillar-blurb,
+.pillar:focus-visible .pillar-blurb {
+  max-height: 4.5rem;
+  opacity: 1;
+}
+
+/* hero motion: panels slide in, a light sweeps across, the art breathes */
+@keyframes slant-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-36px, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.slant-enter > * {
+  animation: slant-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+@keyframes slant-shine {
+  0%,
+  62% {
+    transform: translateX(-130%);
+  }
+  88%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+.slant-shine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.2) 50%, transparent 62%);
+  transform: translateX(-130%);
+  animation: slant-shine 7s ease-in-out infinite;
+  animation-delay: calc(1.2s + var(--i, 0) * 0.35s);
+}
+@keyframes panel-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06) translateY(-1%);
+  }
+}
+.panel-drift {
+  animation: panel-drift 12s ease-in-out infinite alternate;
+}
+@keyframes crown-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 10px rgba(181, 123, 255, 0.7));
+  }
+  50% {
+    filter: drop-shadow(0 0 24px rgba(181, 123, 255, 1)) drop-shadow(0 0 6px rgba(255, 197, 61, 0.6));
+  }
+}
+.crown-pulse {
+  animation: crown-pulse 3.6s ease-in-out infinite;
+}
+/* a line of light under the hero, like a stage floor */
+.hero-floor::after {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -1.75rem;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--neon) 22%, var(--gold) 50%, var(--neon) 78%, transparent);
+  box-shadow: 0 0 22px 2px color-mix(in srgb, var(--neon) 70%, transparent);
+  opacity: 0.85;
+}
+
+/* resource chip, as on the art's in-game bar: icon, number, small label */
+.stat-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.9rem 0.45rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tint, var(--neon)) 45%, transparent);
+  background: color-mix(in srgb, var(--tint, var(--neon)) 9%, color-mix(in srgb, var(--background) 70%, transparent));
+  box-shadow: 0 0 18px -8px var(--tint, var(--neon));
+}
+.stat-chip > svg {
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0.4rem;
+  border-radius: 999px;
+  color: var(--tint, var(--neon));
+  background: color-mix(in srgb, var(--tint, var(--neon)) 16%, transparent);
+}
+/* a card that rises to meet the pointer */
+.lift {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lift:hover,
+.lift:focus-visible {
+  transform: translateY(-5px);
+}
+/* character art fading in from the right of a wide panel */
+.orders-art {
+  object-fit: cover;
+  object-position: 50% 22%;
+  left: auto !important;
+  width: 46% !important;
+  opacity: 0.6;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%);
+  mask-image: linear-gradient(90deg, transparent, #000 55%);
+}
+
+/* round icon badge, as on the art's pillar cards */
+.icon-ring {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  color: var(--tint, var(--gold));
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--tint, var(--gold)) 75%, transparent);
+  box-shadow: 0 0 16px -4px var(--tint, var(--gold)), inset 0 0 10px -4px var(--tint, var(--gold));
+}
+
+/* side-scrolling rail (phones: pillars; everywhere: the roster) */
+.rail {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail > * {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+}
+
+/* roster card */
+.chimp-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  border: 1.5px solid color-mix(in srgb, var(--tint, var(--neon)) 35%, var(--border));
+  background: var(--surface);
+  transition: border-color 0.15s ease, box-shadow 0.2s ease, transform 0.15s ease;
+  cursor: pointer;
+}
+.chimp-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--tint, var(--neon)) 70%, transparent);
+}
+.chimp-card[aria-pressed="true"] {
+  border-color: var(--tint, var(--neon));
+  box-shadow:
+    0 0 0 1px var(--tint, var(--neon)),
+    0 0 22px -4px var(--tint, var(--neon));
+}
+/* ---------- the cast: the game's 3D characters stepping out of their frames ----------
+   Three slanted frames as before, but each holds a cut-out picture of a
+   character model (public/chimps/hero) that stands taller than its frame.
+   Frames, figures and name plates share one stacking order (frames at the
+   back, the middle figure in front), so nothing here may give a slot its own
+   layer: no transform, opacity or z-index on .cast-slot itself. */
+.cast {
+  --s: 28px;
+  --gap: 6px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+}
+/* light pooling on the floor under their feet */
+.cast::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7%;
+  height: 20%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--neon) 60%, transparent), color-mix(in srgb, var(--neon) 16%, transparent) 55%, transparent 75%);
+  filter: blur(12px);
+}
+/* On a narrow screen the outer figures' boxes reach past the edge of the
+   screen and would let the whole page slide sideways. Stretch the cast out to
+   the screen edges (the page's own padding: px-4, sm:px-6) and cut there.
+   Sideways only: heads still rise above their frames. */
+@media (max-width: 767px) {
+  .cast {
+    --edge: 1rem;
+    margin-inline: calc(-1 * var(--edge));
+    padding-inline: var(--edge);
+    overflow-x: clip;
+  }
+  .cast::before {
+    left: var(--edge);
+    right: var(--edge);
+  }
+}
+@media (min-width: 640px) and (max-width: 767px) {
+  .cast {
+    --edge: 1.5rem;
+  }
+}
+.cast-slot {
+  --s: inherit;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.cast-slot + .cast-slot {
+  margin-left: calc(var(--gap) - var(--s));
+}
+/* the glow sits on a wrapper: clip-path cuts a frame's own shadow */
+.cast-frame {
+  --s: inherit;
+  position: absolute;
+  inset: 12% 0 0 0;
+  z-index: 1;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tint, var(--neon)) 50%, transparent));
+  animation: slant-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+.cast-frame > .slant {
+  --s: inherit;
+  position: absolute;
+  inset: 0;
+  background: #0d0720;
+}
+/* the character's own NFT scene, far away and out of focus */
+.cast-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.25);
+  filter: blur(6px) saturate(1.35) brightness(0.85);
+}
+.cast-haze {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(90% 55% at 50% 0%, color-mix(in srgb, var(--tint, var(--neon)) 38%, transparent), transparent 70%),
+    linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--background) 88%, transparent) 100%);
+}
+.cast-figure {
+  --depth: 9;
+  position: absolute;
+  left: 50%;
+  bottom: 2.5%;
+  z-index: 3;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  translate: -50% 0;
+  pointer-events: none;
+  /* the pointer nudges the figures; the lead one moves most (see <Drift>) */
+  transform: translate3d(calc(var(--px, 0) * var(--depth) * 1px), calc(var(--py, 0) * var(--depth) * 0.35px), 0);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 14px 14px rgba(6, 3, 14, 0.6));
+  animation: cast-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(240ms + var(--i, 0) * 130ms);
+}
+.cast-slot[data-lead] .cast-figure {
+  --depth: 16;
+  z-index: 4;
+  height: 108%;
+}
+.cast-figure > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform-origin: 50% 100%;
+  animation: cast-breathe 5.5s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -1.8s);
+}
+@keyframes cast-rise {
+  from {
+    opacity: 0;
+    translate: -50% 26px;
+  }
+  to {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+/* a standing figure is never quite still: chest up a touch, then down */
+@keyframes cast-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.006, 1.014);
+  }
+}
+/* name plate across the bottom of each frame */
+.cast-plate {
+  position: absolute;
+  left: 50%;
+  bottom: -0.85rem;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.28rem 0.5rem 0.32rem;
+  white-space: nowrap;
+  translate: -50% 0;
+  transform: skewX(-7deg);
+  background: color-mix(in srgb, var(--background) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tint, var(--neon)) 65%, transparent);
+  box-shadow: 0 0 18px -6px var(--tint, var(--neon));
+  backdrop-filter: blur(6px);
+  animation: cast-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(620ms + var(--i, 0) * 130ms);
+}
+.cast-plate > * {
+  transform: skewX(7deg);
+}
+.cast-plate-tier {
+  font-family: var(--font-hud), var(--font-sans), sans-serif;
+  font-size: 0.46rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--tint, var(--neon));
+}
+.cast-plate-name {
+  font-family: var(--font-hud), var(--font-sans), sans-serif;
+  font-size: 0.55rem;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+@media (min-width: 640px) {
+  .cast-plate {
+    bottom: -1rem;
+    padding: 0.4rem 1rem 0.45rem;
+  }
+  .cast-plate-tier {
+    font-size: 0.58rem;
+  }
+  .cast-plate-name {
+    font-size: 0.85rem;
+  }
+}
+
+/* big call to action: the gold console button, two sizes up */
+.hud-btn-xl {
+  padding: 0.95rem 1.6rem;
+  font-size: 0.98rem;
+  letter-spacing: 0.16em;
+  clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+}
+/* the glow sits on a wrapper: clip-path cuts the button's own shadow */
+.cta-glow {
+  display: inline-flex;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--gold) 55%, transparent));
+  animation: cta-glow 3.2s ease-in-out infinite;
+}
+@keyframes cta-glow {
+  50% {
+    filter: drop-shadow(0 0 30px color-mix(in srgb, var(--gold) 80%, transparent));
+  }
+}
+
+/* ---------- Astroworld band: a real screenshot of the game, edge to edge of the column ---------- */
+.world-band {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 25rem;
+  overflow: hidden;
+  --cut: 22px;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.world-band-shot {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* the picture's subject (the cantina, the planet over it) is low and to the right */
+  object-position: 50% 100%;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.world-band:hover .world-band-shot {
+  transform: scale(1.035);
+}
+/* dark where the words are, clear where the game is */
+.world-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--background) 92%, transparent) 0%, color-mix(in srgb, var(--background) 62%, transparent) 34%, transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--background) 45%, transparent) 0%, transparent 30%);
+}
+/* the same 1px ring as .hud-panel, in gold */
+.world-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, var(--gold), color-mix(in srgb, var(--neon) 80%, transparent) 45%, var(--gold));
+  clip-path: polygon(
+    evenodd,
+    var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut), var(--cut) 0,
+    calc(var(--cut) + 0.62px) 1.5px, calc(100% - 1.5px) 1.5px,
+    calc(100% - 1.5px) calc(100% - var(--cut) - 0.62px),
+    calc(100% - var(--cut) - 0.62px) calc(100% - 1.5px), 1.5px calc(100% - 1.5px),
+    1.5px calc(var(--cut) + 0.62px), calc(var(--cut) + 0.62px) 1.5px
+  );
+}
+@media (max-width: 639px) {
+  .world-band {
+    min-height: 25rem;
+  }
+  .world-band-shot {
+    object-position: 62% 100%;
+  }
+  /* a phone has no room beside the words: they sit in the dark sky above the buildings */
+  .world-band::before {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--background) 90%, transparent) 0%, color-mix(in srgb, var(--background) 55%, transparent) 36%, transparent 58%);
+  }
+}
+
+/* ---------- roster spotlight: the game model on a lit floor ---------- */
+.chimp-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  background:
+    radial-gradient(95% 60% at 50% 0%, color-mix(in srgb, var(--tint, var(--neon)) 26%, transparent), transparent 72%),
+    #0d0720;
+}
+.chimp-stage-haze {
+  z-index: -2;
+  object-fit: cover;
+  transform: scale(1.3);
+  filter: blur(16px) saturate(1.3) brightness(0.5);
+  opacity: 0.85;
+}
+/* a ring of the character's own colour, seen from just above the floor */
+.chimp-stage-floor {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  bottom: 1.2%;
+  height: 10.5%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 42%, transparent), color-mix(in srgb, var(--glow) 10%, transparent) 62%, transparent 78%);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--glow) 75%, transparent),
+    0 0 34px -4px var(--glow);
+}
+/* the figure's box: the picture and the live model fill it the same way, feet on the ring */
+.chimp-stage-body {
+  position: absolute;
+  inset: 0 0 4% 0;
+}
+.chimp-stage-picture {
+  object-fit: contain;
+  object-position: 50% 100%;
+  transition: opacity 0.35s ease;
+}
+.chimp-stage-picture[data-hidden="true"] {
+  opacity: 0;
+}
+.chimp-stage-model {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.chimp-stage-model[data-ready="true"] {
+  opacity: 1;
+}
+.chimp-stage-live {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  /* a sideways drag turns the model; up and down still scrolls the page */
+  touch-action: pan-y;
+}
+.chimp-stage-live:active {
+  cursor: grabbing;
+}
+.chimp-stage-switch {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 3;
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+}
+.chimp-stage-switch button {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.64rem;
+}
+.chimp-stage-hint {
+  position: absolute;
+  left: 0.8rem;
+  top: 0.85rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  pointer-events: none;
+  animation: hint-fade 6s ease forwards;
+}
+@keyframes hint-fade {
+  0%,
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+:where(a, button, [role="button"]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-art,
+  .chimp-card,
+  .lift,
+  a.pillar,
+  .pillar-blurb,
+  .cast-figure,
+  .world-band-shot,
+  .chimp-stage-picture,
+  .chimp-stage-model {
+    transition: none;
+  }
+  .slant-enter > *,
+  .slant-shine::before,
+  .panel-drift,
+  .crown-pulse,
+  .cast-frame,
+  .cast-figure,
+  .cast-figure > img,
+  .cast-plate,
+  .cta-glow,
+  .chimp-stage-hint {
+    animation: none;
+  }
+  .world-band:hover .world-band-shot {
+    transform: none;
+  }
+  a.pillar:hover {
+    transform: none;
+  }
+  a.pillar:hover .panel-art {
+    transform: none;
+  }
+}
+
 /* ---------- wallet-adapter modal: match the neon glass theme ---------- */
 .wallet-adapter-modal-wrapper {
   background: color-mix(in srgb, var(--surface) 92%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--accent-2) 30%, var(--border)) !important;
   border-radius: 1rem !important;
-  box-shadow: 0 0 60px -20px rgba(34, 211, 238, 0.5) !important;
+  box-shadow: 0 0 60px -20px rgba(181, 123, 255, 0.6) !important;
   backdrop-filter: blur(16px);
 }
 .wallet-adapter-modal-title {

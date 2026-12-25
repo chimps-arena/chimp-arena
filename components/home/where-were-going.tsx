@@ -27,6 +27,7 @@ const ROADMAP: { stage: Stage; title: string; items: { name: string; blurb: stri
     stage: "Live",
     title: "Play today",
     items: [
+      { name: "Astroworld beta", blurb: "A live multiplayer 3D world. Fight in the Arena and walk the Core as your Astrochimp.", href: "/astroworld" },
       { name: "$CHIMP on Solana", blurb: "Fixed supply, liquidity locked for good.", href: "/whitepaper" },
       { name: "Daily missions + crews", blurb: "Mini-games for XP that lift your crew up the board.", href: "/missions" },
       { name: "Astrochimp NFTs", blurb: "47 characters across Common, Rare and One of One.", href: "/mint" },
@@ -37,7 +38,6 @@ const ROADMAP: { stage: Stage; title: string; items: { name: string; blurb: stri
     stage: "Building",
     title: "In the works now",
     items: [
-      { name: "Astroworld", blurb: "A live multiplayer 3D world. Walk it as your Astrochimp, with other players, in real time." },
       { name: "Your property, in 3D", blurb: "The plots you own stand in Astroworld where everyone can see them." },
       { name: "Mining", blurb: "Dig for Gold, Palladium, Cobalt and Void Crystal in the world." },
     ],
@@ -59,11 +59,6 @@ export function WhereWereGoing() {
     <section className="flex flex-col gap-6">
       <Reveal>
         <SectionHeader title="Where we're going" aside="live · building · next" />
-        <p className="mt-3 max-w-prose text-muted">
-          Astrochimpz is growing from daily mini-games into a player-owned space
-          world on Solana. Here&apos;s what you can play now, what we&apos;re
-          building, and what comes after.
-        </p>
       </Reveal>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -78,9 +73,9 @@ export function WhereWereGoing() {
                   </span>
                   <span className="text-xs uppercase tracking-wider text-muted">{col.title}</span>
                 </div>
-                <ul className="flex flex-col gap-3">
+                <ul className="flex flex-col gap-2">
                   {col.items.map((it) => (
-                    <li key={it.name} className="border-l-2 pl-3" style={{ borderColor: color }}>
+                    <li key={it.name} className="border-l-2 pl-3 text-sm" style={{ borderColor: color }} title={it.blurb}>
                       {it.href ? (
                         <Link href={it.href} className="font-bold uppercase tracking-wider hover:underline">
                           {it.name}
@@ -88,7 +83,6 @@ export function WhereWereGoing() {
                       ) : (
                         <div className="font-bold uppercase tracking-wider">{it.name}</div>
                       )}
-                      <p className="mt-0.5 text-sm text-muted">{it.blurb}</p>
                     </li>
                   ))}
                 </ul>
@@ -97,6 +91,12 @@ export function WhereWereGoing() {
           );
         })}
       </div>
+
+      <Reveal>
+        <Link href="/whitepaper" className="hud-label !text-[color:var(--gold)] hover:underline">
+          The full plan is in the whitepaper ▸
+        </Link>
+      </Reveal>
 
       <Reveal>
         <LaunchSignup />
@@ -136,10 +136,9 @@ function LaunchSignup() {
       style={tint("var(--accent-3)")}
     >
       <div className="min-w-0">
-        <div className="font-bold uppercase tracking-wider">Be there when Astroworld opens</div>
+        <div className="font-bold uppercase tracking-wider">Get Astroworld news first</div>
         <p className="mt-1 text-sm text-muted">
-          Launch news and new drops only. No spam, and you can ask us to remove
-          you anytime (<Link href="/legal#privacy" className="underline">privacy</Link>).
+          Beta news and launch dates only. No spam (<Link href="/legal#privacy" className="underline">privacy</Link>).
         </p>
       </div>
 
@@ -161,7 +160,7 @@ function LaunchSignup() {
               placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="hud-well min-w-0 flex-1 px-3 py-2 text-sm md:w-64"
+              className="hud-well w-full min-w-0 flex-1 px-3 py-2 text-sm sm:w-auto md:w-64"
             />
             {/* honeypot: hidden from people and screen readers, bots fill it */}
             <input

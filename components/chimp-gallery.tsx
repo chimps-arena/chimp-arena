@@ -11,7 +11,7 @@ interface Style {
 
 const TIERS = [
   { tier: "rare", label: "Rare", odds: "15%", color: "var(--accent-3)" },
-  { tier: "standard", label: "Standard", odds: "85%", color: "var(--hud-cyan)" },
+  { tier: "standard", label: "Common", odds: "85%", color: "var(--hud-cyan)" },
 ] as const;
 
 /** The Astrochimps a mint can actually draw - every live art style, by tier. */

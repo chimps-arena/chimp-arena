@@ -4,44 +4,54 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import bs58 from "bs58";
 import { useSession } from "@/components/session-provider";
 import { shortWallet } from "@/lib/format";
-import {
-  getPhantom,
-  onPhantomAccountChange,
-  phantomAddress,
-} from "@/lib/phantom";
+import { signInWalletId, useSiteWallets } from "@/lib/wallets";
 
 /**
- * Banner shown when the Phantom account currently selected differs from the
- * logged-in player (user switched accounts in Phantom). One-click re-auth to
- * the now-selected account, or log out.
+ * Banner shown when the account currently selected in the wallet the player
+ * signed in with differs from the logged-in player (they switched accounts
+ * in the wallet). One-click re-auth to the now-selected account, or log out.
+ * Only that one wallet is watched: another wallet installed alongside it,
+ * holding a different account, is not a mismatch.
  */
 export function WalletSessionGuard() {
   const { me, refresh, logout } = useSession();
-  const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
+  const wallets = useSiteWallets();
+  const [walletId, setWalletId] = useState("phantom");
+  const wallet = wallets.find((w) => w.id === walletId) ?? null;
+  const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
 
   useEffect(() => {
-    // Initial sync of the injected-provider address into React state.
+    // Which wallet this session was signed in with (browser storage, so it
+    // is read after mount; re-read when the session changes).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setConnectedWallet(phantomAddress());
-    const off = onPhantomAccountChange(setConnectedWallet);
-    const onFocus = () => setConnectedWallet(phantomAddress());
-    window.addEventListener("focus", onFocus);
+    setWalletId(signInWalletId());
+  }, [me?.player?.wallet]);
+
+  useEffect(() => {
+    // Sync the wallet's exposed accounts into React state.
+    const sync = () => setSelected(wallet ? wallet.addresses() : []);
+    sync();
+    if (!wallet) return;
+    const off = wallet.onChange(sync);
+    window.addEventListener("focus", sync);
     return () => {
       off();
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", sync);
     };
-  }, []);
+  }, [wallet]);
 
   const sessionWallet = me?.player?.wallet ?? null;
+  // A wallet can expose several accounts; it is a mismatch only when none
+  // of them is the signed-in one.
+  const connectedWallet = sessionWallet && selected.includes(sessionWallet) ? sessionWallet : (selected[0] ?? null);
   const mismatch =
     !!sessionWallet && !!connectedWallet && sessionWallet !== connectedWallet;
 
   const reauth = useCallback(async () => {
-    const p = getPhantom();
-    if (!p || !connectedWallet || inFlight.current) return;
+    if (!wallet || !connectedWallet || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -53,10 +63,7 @@ export function WalletSessionGuard() {
       });
       if (!nonceRes.ok) throw new Error("Could not start sign-in");
       const { message, challengeToken } = await nonceRes.json();
-      const { signature } = await p.signMessage(
-        new TextEncoder().encode(message),
-        "utf8",
-      );
+      const signature = await wallet.signMessage(connectedWallet, message);
       const verifyRes = await fetch("/api/auth/verify", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -77,7 +84,7 @@ export function WalletSessionGuard() {
       setBusy(false);
       inFlight.current = false;
     }
-  }, [connectedWallet, refresh]);
+  }, [wallet, connectedWallet, refresh]);
 
   if (!mismatch) return null;
 
@@ -88,7 +95,7 @@ export function WalletSessionGuard() {
           Signed in as{" "}
           <span className="mono">{shortWallet(sessionWallet!)}</span> but{" "}
           <span className="mono">{shortWallet(connectedWallet!)}</span> is
-          selected in Phantom.
+          selected in {wallet?.name ?? "your wallet"}.
         </span>
         <button
           onClick={reauth}

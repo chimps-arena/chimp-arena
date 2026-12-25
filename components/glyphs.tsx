@@ -167,3 +167,28 @@ export function PropertyArt({
     </div>
   );
 }
+
+/**
+ * Crown mark for the header and the homepage lockup: a three-point crown
+ * drawn in code, standing in until the official logo file arrives
+ * (public/brand/README.md). Monochrome, so callers set the colour.
+ */
+export function CrownMark({ size = 28, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 48 40"
+      width={size}
+      height={(size * 40) / 48}
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3.2"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M5 11 L14 27 L24 5 L34 27 L43 11 L39 35 H9 Z" />
+      <path d="M17 35 L24 21 L31 35" strokeWidth="2.4" />
+    </svg>
+  );
+}

@@ -61,7 +61,7 @@ export function PageHeader({
           <Lamp color="var(--hud-cyan)" live />
           {kicker}
         </div>
-        <h1 className="mt-2 text-3xl font-bold uppercase sm:text-4xl">{title}</h1>
+        <h1 className="arena-title metal-text mt-2 pr-2 !text-3xl sm:!text-5xl">{title}</h1>
         {blurb && <p className="mt-1 max-w-prose text-muted">{blurb}</p>}
       </div>
       {children}

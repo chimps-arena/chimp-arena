@@ -2,20 +2,21 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/session-provider";
 import { WalletConnect } from "@/components/wallet-connect";
 import { shortWallet } from "@/lib/format";
-import { disconnectPhantom } from "@/lib/phantom";
+import { disconnectSignInWallet } from "@/lib/wallets";
 import { TOKEN_SYMBOL } from "@/lib/game/economy";
 import { Flame } from "lucide-react";
 import { Lamp, tint } from "@/components/hud";
+import { CrownMark } from "@/components/glyphs";
 import { CopyContractAddress } from "@/components/social-links";
 import { BUY_CHIMP_URL } from "@/lib/links";
 
-const LINKS = [
-  { href: "/astroworld", label: "Play Astroworld" },
+/** `live` marks the game: a green lamp beside it, so it stands out from the pages. */
+const LINKS: { href: string; label: string; live?: boolean }[] = [
+  { href: "/astroworld", label: "Play Astroworld", live: true },
   { href: "/dashboard", label: "Mission Control" },
   { href: "/leaderboard", label: "Leaderboards" },
   { href: "/crews", label: "Crews" },
@@ -54,29 +55,25 @@ export function NavBar() {
 
   async function fullDisconnect() {
     await logout();
-    await disconnectPhantom();
+    await disconnectSignInWallet();
   }
 
   return (
     <header
-      className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-xl"
-      style={{ borderColor: "var(--hud-edge)" }}
+      className="sticky top-0 z-30 bg-background/80 backdrop-blur-xl"
+      style={{ boxShadow: "inset 0 -1px 0 var(--hud-edge), 0 8px 30px -18px var(--neon)" }}
     >
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5 sm:px-6">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-[15px] font-bold uppercase tracking-[0.12em]"
-          style={{ fontFamily: "var(--font-hud), sans-serif" }}
+          className="flex items-center gap-2.5"
+          aria-label="Astrochimpz, Chimp Arena: home"
         >
-          <Image
-            src="/brand/chimp-logo.png"
-            alt=""
-            width={28}
-            height={28}
-            className="rounded-full"
-            priority
-          />
-          <span>CHIMP Arena</span>
+          <CrownMark size={30} className="text-[color:var(--neon)] drop-shadow-[0_0_8px_rgba(181,123,255,0.8)]" />
+          <span className="flex flex-col leading-none">
+            <span className="arena-title metal-text text-[1.15rem] tracking-[0.06em]">Astrochimpz</span>
+            <span className="arena-title gold-text mt-0.5 text-[0.6rem] tracking-[0.32em]">Chimp Arena</span>
+          </span>
         </Link>
 
         <div className="ml-auto flex items-center gap-3">
@@ -154,7 +151,7 @@ export function NavBar() {
             </>
           ) : (
             <div className="hidden sm:block">
-              <WalletConnect label="Connect" />
+              <WalletConnect label="Connect" compact />
             </div>
           )}
 
@@ -199,10 +196,10 @@ export function NavBar() {
                 key={l.href}
                 href={l.href}
                 className={`hud-label relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2.5 transition-colors ${
-                  active ? "!text-[color:var(--hud-amber)]" : "hover:!text-foreground"
+                  active ? "!text-[color:var(--hud-amber)]" : l.live ? "!text-foreground hover:!text-[color:var(--hud-amber)]" : "hover:!text-foreground"
                 }`}
               >
-                {active && <Lamp color="var(--hud-amber)" />}
+                {active ? <Lamp color="var(--hud-amber)" /> : l.live && <Lamp color="var(--good)" live />}
                 {l.label}
                 {active && (
                   <span
@@ -228,7 +225,7 @@ export function NavBar() {
                   key={l.href}
                   href={l.href}
                   className={`hud-label flex items-center gap-2 px-3 py-2.5 ${
-                    active ? "!text-[color:var(--hud-amber)]" : ""
+                    active ? "!text-[color:var(--hud-amber)]" : l.live ? "!text-foreground" : ""
                   }`}
                   style={
                     active
@@ -239,7 +236,7 @@ export function NavBar() {
                       : undefined
                   }
                 >
-                  {active && <Lamp color="var(--hud-amber)" />}
+                  {active ? <Lamp color="var(--hud-amber)" /> : l.live && <Lamp color="var(--good)" live />}
                   {l.label}
                 </Link>
               );

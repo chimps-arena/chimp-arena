@@ -37,6 +37,7 @@ const hudFont = Chakra_Petch({
   variable: "--font-hud",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
 });
 
 export const metadata: Metadata = {

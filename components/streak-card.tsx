@@ -5,7 +5,6 @@ import { Lamp, tint } from "@/components/hud";
 
 export function StreakCard({
   streak,
-  crewName,
 }: {
   streak: MeResponse["streak"];
   crewName?: string | null;
@@ -55,9 +54,6 @@ export function StreakCard({
         </p>
       )}
 
-      {count > 1 && crewName && (
-        <p className="text-xs text-muted">Every streak day feeds {crewName}&apos;s score.</p>
-      )}
     </div>
   );
 }

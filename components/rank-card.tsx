@@ -3,7 +3,7 @@ import type { MeResponse } from "@/lib/types";
 
 export function RankCard({ rank }: { rank: MeResponse["rank"] }) {
   return (
-    <div className="hud-panel flex flex-col gap-3 p-5">
+    <div className="hud-panel flex flex-col gap-3 p-5" title={rank.unlocks}>
       <div className="flex items-center justify-between">
         <span className="hud-label">Rank {String(rank.index).padStart(2, "0")}</span>
         <span className="mono text-xs text-muted">
@@ -18,11 +18,10 @@ export function RankCard({ rank }: { rank: MeResponse["rank"] }) {
           {rank.name}
         </div>
       </div>
-      <p className="text-xs text-muted">{rank.unlocks}</p>
       {rank.next && (
         <p className="text-xs text-muted">
-          Next: <span className="text-foreground">{rank.next.name}</span> at level {rank.next.minLevel} with{" "}
-          {rank.next.minProperties} properties owned.
+          Next: <span className="text-foreground">{rank.next.name}</span> at level {rank.next.minLevel},{" "}
+          {rank.next.minProperties} {rank.next.minProperties === 1 ? "property" : "properties"}.
         </p>
       )}
     </div>
