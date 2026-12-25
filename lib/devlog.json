@@ -1,5 +1,33 @@
 [
  {
+  "hash": "1fe54c8",
+  "date": "2026-12-25",
+  "kind": "New",
+  "area": "Site",
+  "text": "A new share picture and browser icon in the purple and gold look"
+ },
+ {
+  "hash": "e7d4229",
+  "date": "2026-12-25",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Nobody is shot behind a loading screen, loading shows progress, and the Arena's sign is a real board"
+ },
+ {
+  "hash": "2e209cd",
+  "date": "2026-12-25",
+  "kind": "Faster",
+  "area": "Site",
+  "text": "The chain library is fetched when it is used, not by every page"
+ },
+ {
+  "hash": "ffdb1bb",
+  "date": "2026-12-25",
+  "kind": "New",
+  "area": "devlog",
+  "text": "A page where the team reads beta feedback and the game's own crash reports"
+ },
+ {
   "hash": "8166963",
   "date": "2026-12-25",
   "kind": "Fix",
