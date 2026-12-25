@@ -1,5 +1,12 @@
 [
  {
+  "hash": "9910135",
+  "date": "2026-12-25",
+  "kind": "Fix",
+  "area": "Homepage",
+  "text": "The hero's name plates stay under their frames when a visitor has motion reduced"
+ },
+ {
   "hash": "9d7e42a",
   "date": "2026-12-25",
   "kind": "New",
