@@ -1,7 +1,78 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { useTexture } from "@react-three/drei";
+import { ModelErrorBoundary } from "./model-error-boundary";
+import { quality } from "./quality";
+
+/* ------------------------------ the scanned moon surface (High graphics) ------------------------------ */
+
+/**
+ * A scan of real moon dust, "Moon 02" from Poly Haven (CC0: free for any use), made into the
+ * game's two pictures by scripts/make-ground-texture.mjs:
+ *  - its light and dark, with no colour of its own. The game colours the ground itself (violet
+ *    in the Core, red rock in the Belt...) and this is multiplied in. The picture averages half
+ *    brightness, so whoever uses it doubles their own colour (REGOLITH_GAIN).
+ *  - its bumps, so the ground catches the lamps the way rough ground does.
+ *
+ * High graphics only (half a megabyte to download, 11 MB on the graphics chip). Phones and Low
+ * graphics keep the plain ground: nothing more to download, nothing more to hold.
+ */
+const SHADE = "/astroworld/ground/regolith.webp";
+const BUMPS = "/astroworld/ground/regolith-normal.webp";
+export const REGOLITH_GAIN = 2;
+
+export const scannedSurroundings = () => quality().tier === "high";
+
+/** Set once, before the pictures first go to the graphics chip (drei calls this as they arrive). */
+function prepare(loaded: THREE.Texture | THREE.Texture[]) {
+  const [shade, bumps] = loaded as THREE.Texture[];
+  shade.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [shade, bumps]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    // Ground is seen at a shallow angle nearly all the time: without this it smears a few metres out.
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+  }
+}
+
+/** The scan: [light and dark, bumps]. For a surface whose UVs count in tiles (tileUVs). Suspends while it downloads. */
+export function useRegolith(): [THREE.Texture, THREE.Texture] {
+  const [shade, bumps] = useTexture([SHADE, BUMPS], prepare);
+  return [shade, bumps];
+}
+
+/**
+ * Makes a surface's UVs count in copies of the scan: `across` is the width its UVs spanned from
+ * 0 to 1, `tile` how many metres one copy covers. Both ground surfaces then share one pair of
+ * pictures (one copy on the graphics chip), each at its own size.
+ */
+export function tileUVs<G extends THREE.BufferGeometry>(geo: G, across: number, tile: number): G {
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  const k = across / tile;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k, uv.getY(i) * k);
+  return geo;
+}
+
+/** The Core's own ground colour (the plain tile below averages the same), doubled for the scan. */
+const CORE_SCANNED = new THREE.Color("#403b43").multiplyScalar(REGOLITH_GAIN);
+const CORE_TILE_M = 4;
+/** The scan's bumps are those of fine dust; laid a few metres wide they need this much more height to read from a standing chimp's eye. */
+export const REGOLITH_BUMP = new THREE.Vector2(1.6, 1.6);
+
+function ScannedDisc({ radius }: { radius: number }) {
+  const [shade, bumps] = useRegolith();
+  const geo = useMemo(() => tileUVs(new THREE.CircleGeometry(radius, 96), radius * 2, CORE_TILE_M), [radius]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} geometry={geo}>
+      <meshStandardMaterial map={shade} normalMap={bumps} normalScale={REGOLITH_BUMP} color={CORE_SCANNED} roughness={0.98} metalness={0} />
+    </mesh>
+  );
+}
+
+/* ------------------------------ the plain ground (phones, Low graphics, and while the scan loads) ------------------------------ */
 
 // A seamless aggregate tile, repeated by world distance rather than disk size.
 function surfaceTexture(radius: number) {
@@ -35,11 +106,24 @@ function surfaceTexture(radius: number) {
   return tex;
 }
 
-export function LunarGround({ radius }: { radius: number }) {
+function PlainDisc({ radius }: { radius: number }) {
   const texture = useMemo(() => typeof document === "undefined" ? null : surfaceTexture(radius), [radius]);
   useEffect(() => () => texture?.dispose(), [texture]);
   return <mesh rotation={[-Math.PI/2,0,0]}>
     <circleGeometry args={[radius,96]} />
     <meshStandardMaterial map={texture} color={texture ? "#ffffff" : "#403b43"} roughness={.98} metalness={0} />
   </mesh>;
+}
+
+/** The Core's ground: the scanned surface on High graphics, the plain tile otherwise (and if the scan fails to arrive). */
+export function LunarGround({ radius }: { radius: number }) {
+  const plain = <PlainDisc radius={radius} />;
+  if (!scannedSurroundings()) return plain;
+  return (
+    <ModelErrorBoundary fallback={plain} what="ground pictures">
+      <Suspense fallback={plain}>
+        <ScannedDisc radius={radius} />
+      </Suspense>
+    </ModelErrorBoundary>
+  );
 }

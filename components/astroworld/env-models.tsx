@@ -25,6 +25,7 @@ export type EnvId =
   | "bunker"
   | "cargo-box"
   | "chimp-stand"
+  | "dome"
   | "foundry"
   | "fuel-tank-1"
   | "fuel-tank-2"
@@ -33,13 +34,15 @@ export type EnvId =
   | "fuel-tank-5"
   | "greenhouse"
   | "hangar"
+  | "observatory"
   | "outpost"
   | "rock-armory-front"
   | "ship-docking-stand"
   | "tall-comms-tower"
   | "solar-panel-1"
   | "solar-panel-2"
-  | "vault";
+  | "vault"
+  | "yard";
 
 export const ENV_IDS: EnvId[] = [
   "armory",
@@ -62,6 +65,10 @@ export const ENV_IDS: EnvId[] = [
   "solar-panel-1",
   "solar-panel-2",
   "vault",
+  // Made with Meshy from each type's own NFT painting (scripts/meshy-build.mjs <type> --art), 2026-12-25.
+  "dome",
+  "observatory",
+  "yard",
 ];
 
 export type PetId = "astrodog" | "astrokitty";
