@@ -198,28 +198,62 @@ export function unrig(doc) {
   for (const s of root.listSkins()) s.dispose();
 }
 
-/** How the target's mesh sits against the source's: target = source * scale + offset. Throws if they are not the same body. */
+/**
+ * How the target's mesh sits against the source's: target = source * scale + offset, and which
+ * source vertex is each target vertex (`pair`). Throws if they are not the same body.
+ *
+ * The two files do not list the vertices alike: a mesh that has been through Meshy comes back
+ * with a few more of them (6,076 for 6,054 on one body; it splits some along the seams of the
+ * picture), in its own order. So each target vertex is paired with the source vertex standing
+ * in the same place while both bodies rest.
+ */
 function fit(target, source) {
   const a = skinned(target, poseAt(target, null, 0));
   const b = skinned(source, poseAt(source, null, 0));
-  if (a.length !== b.length) throw new Error(`not the same mesh: ${a.length / 3} against ${b.length / 3} vertices`);
-  const span = (m, c) => {
+  const box = (m, c) => {
     let lo = Infinity;
     let hi = -Infinity;
     for (let i = c; i < m.length; i += 3) {
       lo = Math.min(lo, m[i]);
       hi = Math.max(hi, m[i]);
     }
-    return hi - lo;
+    return { size: hi - lo, mid: (hi + lo) / 2 };
   };
-  const height = span(a, 1);
-  const scale = height / span(b, 1);
-  const offset = [0, 0, 0];
-  for (let i = 0; i < a.length; i++) offset[i % 3] += (a[i] - b[i] * scale) / (a.length / 3);
+  const boxA = [0, 1, 2].map((c) => box(a, c));
+  const boxB = [0, 1, 2].map((c) => box(b, c));
+  const height = boxA[1].size;
+  const scale = height / boxB[1].size;
+  // First by the two bodies' outlines, then again by the vertices that pairing found.
+  const offset = boxA.map((x, c) => x.mid - boxB[c].mid * scale);
+  const nA = a.length / 3;
+  const nB = b.length / 3;
+  const pair = new Uint32Array(nA);
   let worst = 0;
-  for (let i = 0; i < a.length; i += 3) worst = Math.max(worst, Math.hypot(a[i] - b[i] * scale - offset[0], a[i + 1] - b[i + 1] * scale - offset[1], a[i + 2] - b[i + 2] * scale - offset[2]));
+  for (let pass = 0; pass < 2; pass++) {
+    const sum = [0, 0, 0];
+    worst = 0;
+    for (let i = 0; i < nA; i++) {
+      // Where this vertex would be in the source's own space.
+      const x = (a[i * 3] - offset[0]) / scale;
+      const y = (a[i * 3 + 1] - offset[1]) / scale;
+      const z = (a[i * 3 + 2] - offset[2]) / scale;
+      let best = Infinity;
+      let at = 0;
+      for (let k = 0; k < nB; k++) {
+        const d = (b[k * 3] - x) ** 2 + (b[k * 3 + 1] - y) ** 2 + (b[k * 3 + 2] - z) ** 2;
+        if (d < best) {
+          best = d;
+          at = k;
+        }
+      }
+      pair[i] = at;
+      worst = Math.max(worst, Math.sqrt(best) * scale);
+      for (let c = 0; c < 3; c++) sum[c] += a[i * 3 + c] - b[at * 3 + c] * scale;
+    }
+    if (pass === 0) for (let c = 0; c < 3; c++) offset[c] = sum[c] / nA;
+  }
   if (worst / height > 0.02) throw new Error(`not the same body at rest: vertices up to ${((worst / height) * 100).toFixed(1)}% of its height apart`);
-  return { scale, offset: new THREE.Vector3(...offset), height, restGap: worst / height };
+  return { scale, offset: new THREE.Vector3(...offset), height, restGap: worst / height, pair };
 }
 
 /** A joint's name without the rig's own spelling: "mixamorig:Spine1", Meshy's "Spine01" and "spine1" are the same joint. */
@@ -262,7 +296,7 @@ export function transferClips(targetDoc, sourceDoc, names, { fps = 20 } = {}) {
   const B = rigOf(sourceDoc);
   const match = matchJoints(A, B);
   const rootB = match[0];
-  const { scale, offset, height } = fit(A, B);
+  const { scale, offset, height, pair } = fit(A, B);
   const n = A.joints.length;
   const q = (m) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(m));
   // How each joint is turned while the body stands as modelled (the pose both files rest in; `fit`
@@ -332,7 +366,8 @@ export function transferClips(targetDoc, sourceDoc, names, { fps = 20 } = {}) {
       const a = skinned(A, poseAt(A, written, t));
       const b = skinned(B, poseAt(B, tracks, t));
       for (let i = 0; i < a.length; i += 3) {
-        const d = Math.hypot(a[i] - b[i] * scale - offset.x, a[i + 1] - b[i + 1] * scale - offset.y, a[i + 2] - b[i + 2] * scale - offset.z) / height;
+        const k = pair[i / 3] * 3;
+        const d = Math.hypot(a[i] - b[k] * scale - offset.x, a[i + 1] - b[k + 1] * scale - offset.y, a[i + 2] - b[k + 2] * scale - offset.z) / height;
         sum += d;
         count++;
         worst = Math.max(worst, d);

@@ -104,8 +104,13 @@ async function optimize(input, output, textureSize, { inPlace = false, clipsFor 
     const report = transferClips(doc, from, Object.fromEntries(clips.map((c, i) => [c.getName(), names[i]]).filter(([, to]) => to)));
     const worst = report.reduce((a, b) => (b.meanDriftPct > a.meanDriftPct ? b : a));
     console.log(`  + ${report.length} clips from Meshy (${report.map((r) => r.to).join(", ")}); furthest from Meshy's own: ${worst.to}, ${worst.meanDriftPct}% of the body's height on average`);
-    // The same skeleton and pose always land within 2%. More means the files are not the same body.
-    if (worst.meanDriftPct > 3) throw new Error(`clip ${worst.to} is ${worst.meanDriftPct}% off: not the same body?`);
+    // The joints are carried over exactly; what is measured here is how differently the two rigs
+    // hang the mesh on them. Bodies in plain clothes land within 2.6% (44 of the 45). One in a
+    // long dress and headdress lands at 3.9%: Meshy ties the cloth to other joints than the
+    // artists did, and the game keeps the artists' way. Look at such a body once in the preview
+    // (/astroworld/character-preview?id=...). The wrong file for a body would be far past 6%.
+    if (worst.meanDriftPct > 3) console.log(`  ! LOOK AT THIS ONE: ${worst.to} is ${worst.meanDriftPct}% from Meshy's own, more than the usual 2.6%`);
+    if (worst.meanDriftPct > 6) throw new Error(`clip ${worst.to} is ${worst.meanDriftPct}% off: not the same body?`);
   }
   if (inPlace) await doc.transform(rootInPlace());
   await doc.transform(

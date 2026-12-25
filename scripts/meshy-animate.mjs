@@ -20,7 +20,7 @@
 // into the game model (scripts/transfer-clips.mjs carries them onto the artists' rig).
 //
 // Needs MESHY_API_KEY in .env.local (never commit it).
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import sharp from "sharp";
@@ -93,22 +93,52 @@ const download = async (url, file) => writeFileSync(file, Buffer.from(await (awa
 
 /**
  * Starts a paid task and returns its id. A request is never sent twice. If the line drops before
- * Meshy's answer arrives, the task may exist all the same, so this looks for it in the list of
- * recent tasks instead of asking (and paying) again.
+ * Meshy's answer arrives, the task may exist all the same, so this looks for it among the newest
+ * tasks instead of asking (and paying) again: it is the one that was not there before the request.
+ *
+ * Several of these scripts may run at once (the roster is sent three bodies at a time), and the
+ * list of tasks is the account's, not this run's. So one request at a time is made per kind of
+ * task, across all runs on this PC: a lock folder is held from "what is there now" to "the
+ * answer, or the search for it", and the new task can only be this run's.
  */
+const LOCKS = join(OUT, "..");
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const ids = (list) => (Array.isArray(list) ? list : (list.result ?? [])).map((t) => t.id);
 async function start(path, body) {
-  const asked = Date.now();
+  const lock = join(LOCKS, `.sending-${path.split("/").pop()}`);
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch {
+      // Left behind by a run that was stopped mid-request? A live one marks its lock every 20 seconds.
+      if (Date.now() - (statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > 120_000) rmSync(lock, { recursive: true, force: true });
+      else await pause(1500);
+    }
+  }
+  const alive = setInterval(() => {
+    try {
+      utimesSync(lock, new Date(), new Date());
+    } catch {
+      /* the folder is gone: nothing to mark */
+    }
+  }, 20_000);
   try {
-    return (await api(path, body)).result;
-  } catch (e) {
-    if (String(e.message).startsWith("Meshy POST")) throw e; // Meshy said no: nothing was started
-    console.log(`  no answer to the request (${e.cause?.code ?? e.message}); looking for the task...`);
-    await new Promise((r) => setTimeout(r, 20000));
-    const list = await api(`${path}?page_num=1&page_size=5`);
-    const found = (Array.isArray(list) ? list : (list.result ?? [])).find((t) => t.created_at >= asked - 60_000);
-    if (!found) throw e;
-    console.log(`  found it: ${found.id}`);
-    return found.id;
+    const before = new Set(ids(await api(`${path}?page_num=1&page_size=10&sort_by=-created_at`)));
+    try {
+      return (await api(path, body)).result;
+    } catch (e) {
+      if (String(e.message).startsWith("Meshy POST")) throw e; // Meshy said no: nothing was started
+      console.log(`  no answer to the request (${e.cause?.code ?? e.message}); looking for the task...`);
+      await pause(20000);
+      const found = ids(await api(`${path}?page_num=1&page_size=10&sort_by=-created_at`)).filter((id) => !before.has(id));
+      if (found.length !== 1) throw new Error(`cannot tell whether the task was started (${found.length} new tasks in the list): check the account before sending "${name}" again`, { cause: e });
+      console.log(`  found it: ${found[0]}`);
+      return found[0];
+    }
+  } finally {
+    clearInterval(alive);
+    rmSync(lock, { recursive: true, force: true });
   }
 }
 
