@@ -992,18 +992,35 @@ a.pillar:focus-visible {
     0 0 0 1px var(--tint, var(--neon)),
     0 0 22px -4px var(--tint, var(--neon));
 }
-/* ---------- the cast: the game's 3D characters stepping out of their frames ----------
-   Three slanted frames as before, but each holds a cut-out picture of a
-   character model (public/chimps/hero) that stands taller than its frame.
-   Frames, figures and name plates share one stacking order (frames at the
-   back, the middle figure in front), so nothing here may give a slot its own
-   layer: no transform, opacity or z-index on .cast-slot itself. */
+/* ---------- the cast: three characters' NFT art in slanted frames ----------
+   Each frame is filled with the character's own NFT picture (public/home/cast,
+   made by scripts/make-hero-art.mjs), the One of One in the middle standing a
+   little taller. Frames and name plates share one stacking order, so nothing
+   here may give a slot its own layer: no transform, opacity or z-index on
+   .cast-slot itself.
+   The frames must stay taller than about 5:9. The art files are cut 3:5 and
+   fill a frame by its height; a wider frame would stretch them past their
+   size and they would turn soft. Hence the width limits below the desktop
+   layout, where the cast would otherwise spread across the whole screen. */
 .cast {
   --s: 28px;
   --gap: 6px;
   position: relative;
   isolation: isolate;
   display: flex;
+  width: 100%;
+  max-width: 27rem;
+  margin-inline: auto;
+}
+@media (min-width: 640px) {
+  .cast {
+    max-width: 34rem;
+  }
+}
+@media (min-width: 1024px) {
+  .cast {
+    max-width: none;
+  }
 }
 /* light pooling on the floor under their feet */
 .cast::before {
@@ -1018,27 +1035,6 @@ a.pillar:focus-visible {
   background: radial-gradient(closest-side, color-mix(in srgb, var(--neon) 60%, transparent), color-mix(in srgb, var(--neon) 16%, transparent) 55%, transparent 75%);
   filter: blur(12px);
 }
-/* On a narrow screen the outer figures' boxes reach past the edge of the
-   screen and would let the whole page slide sideways. Stretch the cast out to
-   the screen edges (the page's own padding: px-4, sm:px-6) and cut there.
-   Sideways only: heads still rise above their frames. */
-@media (max-width: 767px) {
-  .cast {
-    --edge: 1rem;
-    margin-inline: calc(-1 * var(--edge));
-    padding-inline: var(--edge);
-    overflow-x: clip;
-  }
-  .cast::before {
-    left: var(--edge);
-    right: var(--edge);
-  }
-}
-@media (min-width: 640px) and (max-width: 767px) {
-  .cast {
-    --edge: 1.5rem;
-  }
-}
 .cast-slot {
   --s: inherit;
   position: relative;
@@ -1048,15 +1044,57 @@ a.pillar:focus-visible {
 .cast-slot + .cast-slot {
   margin-left: calc(var(--gap) - var(--s));
 }
-/* the glow sits on a wrapper: clip-path cuts a frame's own shadow */
-.cast-frame {
+/* Keeping the art sharp. On a screen set to 125% or 150%, three things each
+   blurred the picture inside a frame (measured in Edge, 2026-12-25: a quarter
+   of the fine detail left with all three): a filter on anything around the
+   picture, a transform on the picture itself, and an entrance animation that
+   stays applied after it ends. So the glow is its own element behind the
+   frame (.cast-glow), the art carries no transform, and the entrance
+   animation lets go when it is over (fill "backwards", not "both").
+   A fourth: anything that keeps moving must sit ABOVE all three frames. The
+   sweep of light used to run inside each frame; a frame drawn over its
+   neighbour's moving sweep is made a layer of its own and came out blurred.
+   So the sweep is .cast-shine, on top of every frame. */
+.cast-frame,
+.cast-glow,
+.cast-shine {
   --s: inherit;
   position: absolute;
-  inset: 12% 0 0 0;
-  z-index: 1;
-  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tint, var(--neon)) 50%, transparent));
-  animation: slant-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  inset: 7% 0 0 0;
+}
+.cast-frame,
+.cast-glow {
+  animation: slant-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc(var(--i, 0) * 110ms);
+}
+.cast-shine {
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  clip-path: polygon(var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%);
+}
+.cast-frame {
+  z-index: 1;
+}
+/* the frame's shape again, solid, only there to throw the glow (a clip-path would cut a shadow of its own) */
+.cast-glow {
+  z-index: 0;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tint, var(--neon)) 50%, transparent));
+}
+.cast-glow > span {
+  position: absolute;
+  inset: 0;
+  background: #0d0720;
+  clip-path: polygon(var(--s) 0, 100% 0, calc(100% - var(--s)) 100%, 0 100%);
+}
+/* the One of One stands taller than the two beside it, and in front of them */
+.cast-slot[data-lead] .cast-frame,
+.cast-slot[data-lead] .cast-glow,
+.cast-slot[data-lead] .cast-shine {
+  inset: 0;
+}
+.cast-slot[data-lead] .cast-frame {
+  z-index: 2;
 }
 .cast-frame > .slant {
   --s: inherit;
@@ -1064,55 +1102,21 @@ a.pillar:focus-visible {
   inset: 0;
   background: #0d0720;
 }
-/* the character's own NFT scene, far away and out of focus */
-.cast-backdrop {
+/* fills the frame by height; HERO_SIZES in app/page.tsx counts on that */
+.cast-art {
   position: absolute;
   inset: 0;
   z-index: -1;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.25);
-  filter: blur(6px) saturate(1.35) brightness(0.85);
 }
+/* darker toward the foot of the frame, where the name plate sits */
 .cast-haze {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(90% 55% at 50% 0%, color-mix(in srgb, var(--tint, var(--neon)) 38%, transparent), transparent 70%),
-    linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--background) 88%, transparent) 100%);
-}
-.cast-figure {
-  --depth: 9;
-  position: absolute;
-  left: 50%;
-  bottom: 2.5%;
-  z-index: 3;
-  height: 100%;
-  aspect-ratio: 2 / 3;
-  translate: -50% 0;
-  pointer-events: none;
-  /* the pointer nudges the figures; the lead one moves most (see <Drift>) */
-  transform: translate3d(calc(var(--px, 0) * var(--depth) * 1px), calc(var(--py, 0) * var(--depth) * 0.35px), 0);
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  filter: drop-shadow(0 14px 14px rgba(6, 3, 14, 0.6));
-  animation: cast-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(240ms + var(--i, 0) * 130ms);
-}
-.cast-slot[data-lead] .cast-figure {
-  --depth: 16;
-  z-index: 4;
-  height: 108%;
-}
-.cast-figure > img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: 50% 100%;
-  transform-origin: 50% 100%;
-  animation: cast-breathe 5.5s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * -1.8s);
+  background: linear-gradient(180deg, transparent 66%, color-mix(in srgb, var(--background) 78%, transparent) 100%);
 }
 @keyframes cast-rise {
   from {
@@ -1122,16 +1126,6 @@ a.pillar:focus-visible {
   to {
     opacity: 1;
     translate: -50% 0;
-  }
-}
-/* a standing figure is never quite still: chest up a touch, then down */
-@keyframes cast-breathe {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-  50% {
-    transform: scale(1.006, 1.014);
   }
 }
 /* name plate across the bottom of each frame */
@@ -1376,7 +1370,6 @@ a.pillar:focus-visible {
   .lift,
   a.pillar,
   .pillar-blurb,
-  .cast-figure,
   .world-band-shot,
   .chimp-stage-picture,
   .chimp-stage-model {
@@ -1387,8 +1380,7 @@ a.pillar:focus-visible {
   .panel-drift,
   .crown-pulse,
   .cast-frame,
-  .cast-figure,
-  .cast-figure > img,
+  .cast-glow,
   .cast-plate,
   .cta-glow,
   .chimp-stage-hint {
