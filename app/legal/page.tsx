@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 /**
  * Astrochimpz LLC's legal terms, as supplied by the founders (document
  * dated December 6, 2026; devlog #37). The wording is theirs and is kept
- * as written, with one marked addition (the referral cookie in 3.4) -
+ * as written, with two marked additions (in 3.4: the referral cookie, and
+ * what the Astroworld beta keeps and sends about a visit) -
  * change it only from a new founder-supplied document, and update
  * LEGAL_UPDATED with it. The NFT Mint & License Terms are a
  * separate document at /legal/mint-license.
@@ -190,6 +191,16 @@ export default function LegalPage() {
         <P>
           If you arrive through an affiliate&rsquo;s link, a referral cookie remembers that link for up to 30 days
           so the affiliate can be credited if you create an account or make a purchase.
+        </P>
+        {/* Added to the founders' text (2026-12-25) so the policy names what the Astroworld beta really keeps and sends. */}
+        <P>
+          Astroworld keeps a short note in your browser&rsquo;s storage about how each visit went. If the game
+          closes unexpectedly, stops drawing, or hits an error, it sends us a brief automatic report: where in the
+          game it happened and technical details of the device (browser, screen size, graphics hardware, memory,
+          processor count, connection type and graphics setting). That report does not include your wallet
+          address, your account name, or anything you typed. Feedback you choose to send from inside the game is
+          kept with what you wrote, where you were in the game, your device type and browser, your account if you
+          are signed in, and any contact detail you choose to add.
         </P>
         <SubHeading>3.5 Your Rights</SubHeading>
         <P>
