@@ -12,10 +12,11 @@
 // first: about 0.6 MB a character, on mobile data, at the start of every match.
 //
 // This writes a second copy of each model into a "lite" folder beside it:
-// same shape, same skeleton, same animation clips, but only the pictures Low
-// draws (colour, glow), at 512 px. About a third of the download, and nothing
-// left for the phone to shrink. The game picks the copy on Low and the
-// original on High. The originals are not touched.
+// same shape, same skeleton, but only the pictures Low draws (colour, glow),
+// at 512 px, and for characters only the animation clips the game plays.
+// About a third of the download, and nothing left for the phone to shrink.
+// The game picks the copy on Low and the original on High. The originals are
+// not touched.
 //
 // It also writes components/astroworld/lite-models.json, the list of models
 // that have a copy: `modelFile()` in texture-budget.ts reads it, so a model
@@ -36,6 +37,8 @@ import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { prune, textureCompress } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptDecoder } from "meshoptimizer";
+// The game's own rule for which clip plays which move (Node reads the .ts file directly).
+import { mapClips } from "../shared/src/model-clips.ts";
 
 const SIZE = 512;
 const ALL = ["characters", "weapons", "tools", "vehicles", "items", "pets", "env"].map((d) => `public/models/${d}`);
@@ -72,6 +75,27 @@ function colourOnly() {
   };
 }
 
+/**
+ * Characters: take out the animation clips no move of the game asks for. The artists' files carry
+ * two of them, a hammer swing and an 8-second victory dance: about 27 KB of every character's
+ * download, on mobile data, six characters to a match. Asked of the same rule the game uses
+ * (shared/src/model-clips.ts), so a clip the game starts playing is kept from the next run on.
+ * The full-size originals keep everything.
+ */
+function playedClipsOnly() {
+  return (doc) => {
+    const clips = doc.getRoot().listAnimations();
+    const played = new Set(Object.values(mapClips(clips.map((c) => c.getName()))));
+    for (const clip of clips) {
+      if (played.has(clip.getName())) continue;
+      // The keyframes hang off the channels and samplers: without these two lines prune() keeps them.
+      for (const c of clip.listChannels()) c.dispose();
+      for (const sm of clip.listSamplers()) sm.dispose();
+      clip.dispose();
+    }
+  };
+}
+
 let before = 0;
 let after = 0;
 let failed = 0;
@@ -83,7 +107,8 @@ for (const dir of DIRS) {
       const doc = await io.read(join(dir, f));
       // Geometry, skin and clips pass through as they are: they were welded, resampled and
       // quantized when the model was first made (optimize-models.mjs), and doing it twice only loses detail.
-      await doc.transform(colourOnly(), prune(), textureCompress({ encoder: sharp, targetFormat: "webp", resize: [SIZE, SIZE], quality: 82 }));
+      const people = dir.endsWith("/characters") ? [playedClipsOnly()] : [];
+      await doc.transform(colourOnly(), ...people, prune(), textureCompress({ encoder: sharp, targetFormat: "webp", resize: [SIZE, SIZE], quality: 82 }));
       await io.write(join(out, f), doc);
       const a = statSync(join(dir, f)).size;
       const b = statSync(join(out, f)).size;
