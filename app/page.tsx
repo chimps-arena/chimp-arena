@@ -9,11 +9,11 @@ import { CrewMark, CrownMark } from "@/components/glyphs";
 import { Lamp, SectionHeader, tint } from "@/components/hud";
 import { CREWS } from "@/lib/game/config";
 import { AstroworldBand } from "@/components/home/astroworld-band";
-import { Drift } from "@/components/home/drift";
 import { HomeRedirect } from "@/components/home/home-redirect";
 import { ProofStrip } from "@/components/home/proof-strip";
 import { RosterPicker } from "@/components/home/roster-picker";
 import { loadRoster } from "@/components/home/roster";
+import heroWidths from "@/components/home/hero-widths.json";
 import { WhereWereGoing } from "@/components/home/where-were-going";
 
 // The roster reads the live art list; refresh it hourly (same as /mint).
@@ -21,15 +21,34 @@ export const revalidate = 3600;
 
 /**
  * The three characters across the hero, left to right: one from each tier,
- * the One of One in the middle. Each is a picture of the character's game
- * model (scripts/make-chimp-renders.mjs, the HERO list) standing in front of
- * its own NFT art, which is blurred into a backdrop.
+ * the One of One in the middle. Each frame is filled with the character's
+ * own NFT art, cut to the frame's shape by scripts/make-hero-art.mjs.
  */
 const CAST = [
-  { id: "rare-deezy-chimp", name: "Deezy Chimp", tier: "Rare", color: "var(--accent-3)", art: "/nft-thumbs/6S4XxUpmuXYEviZart1YqsxuHnHvejhuV4ryHXPuvNkj.webp" },
-  { id: "chimp-1of1-kill-boy-tommy", name: "Kill Boy Tommy", tier: "One of One", color: "var(--gold)", art: "/nft-thumbs/6G2rCTRKFj8NNLSV5oGXKwUQqRoS6RbpNBh9rXRHH5XP.webp", lead: true },
-  { id: "std-alena-the-wrench", name: "Alena The Wrench", tier: "Common", color: "var(--neon)", art: "/nft-thumbs/8cTQfRdtSVBovdjRikCVPmH14GJb9BKQQkfpUpZxWoT3.webp" },
+  { id: "deezy-chimp", name: "Deezy Chimp", tier: "Rare", color: "var(--accent-3)" },
+  { id: "kill-boy-tommy", name: "Kill Boy Tommy", tier: "One of One", color: "var(--gold)", lead: true },
+  { id: "alena-the-wrench", name: "Alena The Wrench", tier: "Common", color: "var(--neon)" },
 ];
+
+/**
+ * Which file of a cast picture the browser fetches. The pictures are the
+ * characters' NFT art, cut 3 wide to 5 tall in the widths of
+ * hero-widths.json (scripts/make-hero-art.mjs); each covers its frame, so
+ * the frame's height decides how wide the art is drawn.
+ *
+ * A desktop always gets the widest file, whatever its screen: there a bigger
+ * file is simply a sharper picture (measured in Edge, 2026-12-25) and the
+ * three together weigh 361 KB. Tablets ask for about 1.25 times the drawn
+ * width and phones for the drawn width itself: their pixels are too small
+ * for more to show, and it would only cost them download.
+ *
+ * These are plain <img>s and not next/image: the optimizer compresses the
+ * art a second time, and its widths are too far apart to choose like this.
+ */
+const HERO_SIZES = {
+  side: "(min-width: 1024px) 39rem, (min-width: 640px) 17.4rem, 9.5rem",
+  lead: "(min-width: 1024px) 39rem, (min-width: 640px) 18.8rem, 10.2rem",
+};
 
 /**
  * The five things you do in Astrochimpz. A pillar links only to something a
@@ -100,33 +119,39 @@ export default async function Home() {
 
       {/* ---------- hero: the cast on the left, the lockup on the right ---------- */}
       <section className="hero-floor relative -mt-2 grid items-center gap-10 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-6">
-        <Drift className="cast mt-10 h-[17rem] min-w-0 [--s:16px] sm:mt-12 sm:h-[25rem] sm:[--s:30px] lg:mt-8 lg:h-[31rem]">
+        <div className="cast mt-10 h-[17rem] min-w-0 [--s:16px] sm:mt-12 sm:h-[25rem] sm:[--s:30px] lg:mt-8 lg:h-[31rem]">
           {CAST.map((c, i) => (
             <div key={c.id} className="cast-slot" data-lead={c.lead ? "" : undefined} style={{ ...tint(c.color), "--i": i } as React.CSSProperties}>
+              <div className="cast-glow" aria-hidden="true">
+                <span />
+              </div>
               <div className="cast-frame">
-                <div className="slant slant-shine">
-                  <Image src={c.art} alt="" fill sizes="(min-width: 1024px) 14rem, 34vw" className="cast-backdrop" />
+                <div className="slant">
+                  {/* a plain <img> on purpose: see HERO_SIZES */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="cast-art"
+                    src={`/home/cast/${c.id}-614.webp`}
+                    srcSet={heroWidths.map((w) => `/home/cast/${c.id}-${w}.webp ${w}w`).join(", ")}
+                    sizes={c.lead ? HERO_SIZES.lead : HERO_SIZES.side}
+                    alt={`${c.name}, a ${c.tier} Astrochimp`}
+                    width={614}
+                    height={1024}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority={c.lead ? "high" : "auto"}
+                  />
                   <span className="cast-haze" />
                 </div>
               </div>
-              <div className="cast-figure">
-                <Image
-                  src={`/chimps/hero/${c.id}.webp`}
-                  alt={`${c.name}, as a 3D character in Astroworld`}
-                  width={960}
-                  height={1440}
-                  sizes="(min-width: 1024px) 23rem, (min-width: 640px) 17rem, 12rem"
-                  loading="eager"
-                  fetchPriority={c.lead ? "high" : "auto"}
-                />
-              </div>
+              <div className="cast-shine slant-shine" aria-hidden="true" />
               <div className="cast-plate">
                 <span className="cast-plate-tier">{c.tier}</span>
                 <span className="cast-plate-name">{c.name}</span>
               </div>
             </div>
           ))}
-        </Drift>
+        </div>
 
         <div className="flex min-w-0 flex-col items-center gap-4 text-center lg:items-start lg:text-left">
           <span className="hud-label flex items-center gap-2">

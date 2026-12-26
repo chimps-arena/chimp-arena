@@ -3,15 +3,22 @@
 //   node scripts/make-chimp-renders.mjs              every character
 //   node scripts/make-chimp-renders.mjs rare-aria    only the ones named
 //
-// The homepage and the roster show the same models players use in Astroworld.
-// A live 3D view is heavy, so most places show a picture taken of the model
-// instead. This poses each model, lights it the way the site's live viewer
+// "Meet the Astrochimpz" on the homepage shows the same models players use in
+// Astroworld. A live 3D view is heavy, so a picture taken of the model stands
+// in until it has loaded. This poses each model, lights it the way the site's live viewer
 // does (components/home/chimp-stage.tsx: keep the two in step) and writes a
 // see-through WebP:
 //
 //   public/chimps/<id>.webp          whole figure, 720 x 1080, feet on one line
-//   public/chimps/hero/<id>.webp     the homepage cast: bigger, each with its own pose
+//   public/chimps/hero/<id>.webp     six of them bigger, each with its own pose: the
+//                                    share picture is built from these (scripts/make-share-art.mjs)
 //   components/home/chimp-renders.json   who has a picture and a model
+//
+// The pictures are drawn from the art team's own files when those are on this
+// PC (scripts/character-models.manifest.json says where): they carry 2048 px
+// textures, four times the detail of the game's web-sized copies, and a
+// picture drawn from the game copy comes out soft. Without them the game copy
+// is drawn and the script says so.
 //
 // Needs Chrome or Edge (set CHROME_PATH to choose one). Rerun it when a
 // character model changes, after scripts/check-models.mjs.
@@ -26,15 +33,24 @@ import sharp from "sharp";
 const MODELS = "public/models/characters";
 const OUT = "public/chimps";
 const LIST = "components/home/chimp-renders.json";
+const SOURCE = JSON.parse(readFileSync("scripts/character-models.manifest.json", "utf8"));
+/** The art team's file for a character, as an address on the local server; null when it is not on this PC. */
+const original = (id) => {
+  const rel = SOURCE.models[id];
+  return rel && existsSync(join(SOURCE.sourceDir, rel)) ? `/source/${rel.split("/").map(encodeURIComponent).join("/")}` : null;
+};
 
 /** Standing easy, turned a little to the viewer's right. */
 const STAND = { clip: "Regular_Jump", t: 0.03, yaw: 0.72 };
 const SIZE = { w: 720, h: 1080 };
 
 /**
- * The homepage cast. `yaw` turns the figure: about 0.5 faces the camera, more
- * turns it to the viewer's right, less to the left (true for these two clips;
- * each clip of the team's rig faces its own way).
+ * The bigger cut-outs. `yaw` turns the figure: about 0.5 faces the camera,
+ * more turns it to the viewer's right, less to the left (true for these two
+ * clips; each clip of the team's rig faces its own way).
+ *
+ * The homepage hero no longer shows these: it shows the characters' NFT art
+ * (scripts/make-hero-art.mjs). They stay for the share picture.
  */
 const HERO_SIZE = { w: 960, h: 1440 };
 const HERO = {
@@ -62,6 +78,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.22;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
+// what the page is busy with, for the error message if it ever stops answering
+window.stage = "idle";
+renderer.domElement.addEventListener("webglcontextlost", () => (window.lost = true));
 
 // The light rig. The live viewer (chimp-stage.tsx) repeats these numbers.
 const scene = new THREE.Scene();
@@ -82,8 +101,27 @@ let shown = null;
 window.shoot = async ({ url, clip, t, yaw, w, h, scale }) => {
   renderer.setSize(w * scale, h * scale, false);
   camera.aspect = w / h;
-  if (shown) scene.remove(shown);
+  if (shown) {
+    // Let go of the last character's meshes and textures. The art team's files carry three
+    // 2048 px textures each; left in graphics memory, a dozen of them stalled the browser.
+    scene.remove(shown);
+    shown.traverse((m) => {
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      for (const material of [].concat(m.material)) {
+        for (const value of Object.values(material)) {
+          if (!value?.isTexture) continue;
+          value.dispose();
+          value.source?.data?.close?.();
+        }
+        material.dispose();
+      }
+    });
+    shown = null;
+  }
+  window.stage = "loading " + url;
   const gltf = await loader.loadAsync(url);
+  window.stage = "posing " + url;
   const root = (shown = gltf.scene);
   root.traverse((m) => {
     if (!m.isMesh) return;
@@ -121,16 +159,24 @@ window.shoot = async ({ url, clip, t, yaw, w, h, scale }) => {
   camera.position.set(mid.x, eye, box.max.z + far);
   camera.lookAt(mid.x, eye, box.max.z);
   camera.updateProjectionMatrix();
+  window.stage = "drawing " + url;
   renderer.render(scene, camera);
-  await new Promise((r) => requestAnimationFrame(r));
+  window.stage = "waiting for the next frame after " + url;
+  // A frame later, then once more. Never wait on a frame alone: Windows counts a headless window
+  // as covered after 20 to 40 seconds, the page turns "hidden" and frames stop coming at all.
+  await new Promise((r) => (requestAnimationFrame(r), setTimeout(r, 250)));
+  window.stage = "drawing again " + url;
   renderer.render(scene, camera);
-  return { clips: gltf.animations.map((a) => a.name), tall: +(size.y / span).toFixed(3), png: renderer.domElement.toDataURL("image/png") };
+  window.stage = "copying the picture out of " + url;
+  const png = renderer.domElement.toDataURL("image/png");
+  window.stage = "idle";
+  return { clips: gltf.animations.map((a) => a.name), png };
 };
 window.ready = true;
 </script>`;
 
 /* ---------- a local server: the page, three.js, the models ---------- */
-const ROOTS = { "/three/": resolve("node_modules/three"), "/models/": resolve("public/models") };
+const ROOTS = { "/three/": resolve("node_modules/three"), "/models/": resolve("public/models"), "/source/": resolve(SOURCE.sourceDir) };
 const TYPES = { ".js": "text/javascript", ".glb": "model/gltf-binary", ".wasm": "application/wasm", ".json": "application/json" };
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -156,11 +202,14 @@ const CHROME =
   ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
 if (!CHROME) throw new Error("No Chrome or Edge found - set CHROME_PATH");
 const PORT = 9300 + Math.floor(Math.random() * 500);
+/** Keep the page running although nobody can see its window (see the note on frames in the page above). */
+const AWAKE = ["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-features=CalculateNativeWinOcclusion"];
 const chrome = spawn(
   CHROME,
-  ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `chimp-renders-${PORT}`)}`, "--window-size=1200,1200", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--no-first-run", "about:blank"],
+  ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `chimp-renders-${PORT}`)}`, "--window-size=1200,1200", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--no-first-run", ...AWAKE, "about:blank"],
   { stdio: "ignore" },
 );
+process.on("exit", () => chrome.kill()); // also when the script stops on an error
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let target;
 for (let i = 0; i < 60 && !target; i++) {
@@ -184,13 +233,19 @@ ws.addEventListener("message", (ev) => {
   }
 });
 const send = (method, params = {}) =>
-  new Promise((done) => {
+  new Promise((done, fail) => {
     const n = ++seq;
-    waiting.set(n, done);
+    // one picture takes a few seconds; a page that is stuck never answers, so stop instead of waiting for ever
+    const late = setTimeout(() => fail(new Error("The browser stopped answering.")), 60_000);
+    waiting.set(n, (msg) => (clearTimeout(late), done(msg)));
     ws.send(JSON.stringify({ id: n, method, params }));
   });
 const run = async (expression) => {
-  const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }).catch(async (e) => {
+    const probe = "window.stage + \"; the page is \" + document.visibilityState + (window.lost ? \"; graphics context lost\" : \"\")";
+    const where = await send("Runtime.evaluate", { expression: probe, returnByValue: true }).then((x) => x.result?.result?.value, () => "no answer at all");
+    throw new Error(`${e.message} It was: ${where}`);
+  });
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? "page error");
   return r.result?.result?.value;
 };
@@ -204,23 +259,24 @@ const only = process.argv.slice(2);
 const ids = Object.keys(index).filter((id) => only.length === 0 || only.includes(id));
 mkdirSync(`${OUT}/hero`, { recursive: true });
 
-async function picture(id, pose, size, to) {
-  // Drawn at twice the size and scaled down: cleaner edges than the browser's own smoothing.
-  const shot = await run(`window.shoot(${JSON.stringify({ url: `/models/characters/${index[id].file}`, ...pose, ...size, scale: 2 })})`);
+/** Characters drawn from the game copy this run, because the art team's file was not found. */
+const soft = new Set();
+/** The character, drawn at twice the size asked for: scaled down afterwards it has cleaner edges than the browser's own smoothing gives. */
+async function draw(id, pose, size) {
+  const url = original(id);
+  if (!url) soft.add(id);
+  const shot = await run(`window.shoot(${JSON.stringify({ url: url ?? `/models/characters/${index[id].file}`, ...pose, ...size, scale: 2 })})`);
   if (!shot.clips.includes(pose.clip)) console.warn(`  ${id}: no "${pose.clip}" clip, used "${shot.clips[0]}"`);
-  await sharp(Buffer.from(shot.png.split(",")[1], "base64"))
-    .resize(size.w, size.h, { kernel: "lanczos3" })
-    .webp({ quality: 88, alphaQuality: 92, effort: 6 })
-    .toFile(to);
-  return shot.tall;
+  return Buffer.from(shot.png.split(",")[1], "base64");
 }
+const save = (drawn, w, h, to, quality) => sharp(drawn).resize(w, h, { kernel: "lanczos3" }).webp({ quality, alphaQuality: 92, effort: 6 }).toFile(to);
 
 let bytes = 0;
 for (const id of ids) {
   const to = `${OUT}/${id}.webp`;
-  await picture(id, STAND, SIZE, to);
+  await save(await draw(id, STAND, SIZE), SIZE.w, SIZE.h, to, 88);
   bytes += statSync(to).size;
-  if (HERO[id]) await picture(id, HERO[id], HERO_SIZE, `${OUT}/hero/${id}.webp`);
+  if (HERO[id]) await save(await draw(id, HERO[id], HERO_SIZE), HERO_SIZE.w, HERO_SIZE.h, `${OUT}/hero/${id}.webp`, 88);
   console.log(`${id}${HERO[id] ? "  + hero" : ""}`);
 }
 
@@ -232,6 +288,7 @@ for (const [id, entry] of Object.entries(index)) {
 }
 writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
 console.log(`${ids.length} pictures, ${(bytes / 1024 / ids.length).toFixed(0)} KB each on average; ${Object.keys(list).length} listed in ${LIST}`);
+if (soft.size) console.warn(`SOFT: ${soft.size} drawn from the game copy because the art team's file is not under ${SOURCE.sourceDir}: ${[...soft].join(", ")}`);
 
 ws.close();
 chrome.kill();
