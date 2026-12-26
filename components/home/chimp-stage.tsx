@@ -9,6 +9,11 @@
  * It is framed and lit exactly like the pictures from
  * scripts/make-chimp-renders.mjs (keep the numbers in step), so the picture
  * shown while the model downloads hands over to the model without a jump.
+ *
+ * A model painted from the art team's picture (its material is marked
+ * "painted" by scripts/meshy-character-art.mjs) already carries that
+ * picture's light and shade: it is shown in its own colours, with only the
+ * two rim lights on top, the same way the picture script draws it.
  */
 
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -36,21 +41,47 @@ const SWAY_START = Math.asin((0.72 - FRONT_YAW) / SWAY);
 const RADIANS_PER_PIXEL = 0.011;
 /** How far in front of the figure's middle the view is measured: about where its chest is in the pictures. */
 const FRONT = 0.3;
+/** The room reflection every lit model gets; a painted one gets none. */
+const ROOM = 0.62;
+/** How much of a painted model's colour the rim lights still catch. */
+const PAINTED_BASE = 0.5;
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 
-/** The same light rig as the pictures (their soft room reflection is set up in onCreated below). */
-function Lights() {
+/** The same light rig as the pictures (their soft room reflection is set up in onCreated below). A painted model keeps only the two rims. */
+function Lights({ painted }: { painted: boolean }) {
+  // Before each frame is drawn, so the room reflection goes and comes with the lights.
+  useFrame(({ scene }) => {
+    const room = painted ? 0 : ROOM;
+    if (scene.environmentIntensity !== room) scene.environmentIntensity = room;
+  });
   return (
     <>
-      <directionalLight color="#fff3e2" intensity={2.5} position={[1.8, 3.2, 4.5]} />
-      <directionalLight color="#dfe4ff" intensity={1.15} position={[-2.4, 1.2, 4]} />
+      <directionalLight visible={!painted} color="#fff3e2" intensity={2.5} position={[1.8, 3.2, 4.5]} />
+      <directionalLight visible={!painted} color="#dfe4ff" intensity={1.15} position={[-2.4, 1.2, 4]} />
       <directionalLight color="#9b5cff" intensity={5.2} position={[-3.5, 2.4, -3]} />
       <directionalLight color="#ffc247" intensity={3.4} position={[3.6, 1.7, -3.2]} />
-      <hemisphereLight args={["#cab8ff", "#1a0d33", 0.55]} />
+      <hemisphereLight visible={!painted} args={["#cab8ff", "#1a0d33", 0.55]} />
     </>
   );
+}
+
+/** Puts a painted model in its own colours and says whether it was one. */
+function paint(gltf: GLTF): boolean {
+  let painted = false;
+  gltf.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const m = mesh.material as THREE.MeshStandardMaterial;
+    if (!m.userData.painted || !m.map) return;
+    painted = true;
+    m.emissiveMap = m.map;
+    m.emissive.set(0xffffff);
+    m.color.setScalar(PAINTED_BASE);
+    m.toneMapped = false;
+  });
+  return painted;
 }
 
 function free(gltf: GLTF) {
@@ -70,10 +101,13 @@ function Figure({
   turn,
   held,
   moving,
+  onLook,
   onReady,
   onFail,
 }: {
   url: string;
+  /** Told, as the model arrives, whether it is a painted one: the lights change with it. */
+  onLook: (painted: boolean) => void;
   /** Turned by the visitor, on top of the sway. */
   turn: React.RefObject<number>;
   /** The visitor has hold of it: the sway waits. */
@@ -94,6 +128,7 @@ function Figure({
       (g) => {
         if (gone) return free(g);
         mine = g;
+        onLook(paint(g)); // with the model, in one update: it is never drawn under the wrong lights
         setGltf(g);
       },
       () => {
@@ -104,7 +139,7 @@ function Figure({
       gone = true;
       if (mine) free(mine);
     };
-    // onFail is the parent's setter; the model depends on the file alone.
+    // onFail and onLook are the parent's setters; the model depends on the file alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
@@ -204,6 +239,7 @@ export default function ChimpStage({
   const held = useRef(false);
   const [onScreen, setOnScreen] = useState(true);
   const [still] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [painted, setPainted] = useState(false);
 
   // A new character starts facing the front.
   useEffect(() => {
@@ -259,15 +295,15 @@ export default function ChimpStage({
             const pmrem = new THREE.PMREMGenerator(gl);
             const room = new RoomEnvironment();
             scene.environment = pmrem.fromScene(room, 0.04).texture;
-            scene.environmentIntensity = 0.62;
+            scene.environmentIntensity = ROOM;
             room.dispose();
             pmrem.dispose();
             gl.domElement.addEventListener("webglcontextlost", onFail, { once: true });
           }}
         >
-          <Lights />
+          <Lights painted={painted} />
           {/* One canvas for every character: only the figure is swapped. */}
-          <Figure key={url} url={url} turn={turn} held={held} moving={!still} onReady={onReady} onFail={onFail} />
+          <Figure key={url} url={url} turn={turn} held={held} moving={!still} onLook={setPainted} onReady={onReady} onFail={onFail} />
         </Canvas>
       </Guard>
     </div>

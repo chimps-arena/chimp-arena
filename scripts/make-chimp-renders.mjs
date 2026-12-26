@@ -2,6 +2,9 @@
 //
 //   node scripts/make-chimp-renders.mjs              every character
 //   node scripts/make-chimp-renders.mjs rare-aria    only the ones named
+//   node scripts/make-chimp-renders.mjs rare-deezy-chimp --detail "<folder>"
+//       for a remade character (below): the folder that holds its fuller copy,
+//       <folder>/<id>/web/<id>-site.glb, which scripts/meshy-character-build.mjs writes
 //
 // "Meet the Astrochimpz" on the homepage shows the same models players use in
 // Astroworld. A live 3D view is heavy, so a picture taken of the model stands
@@ -19,6 +22,13 @@
 // textures, four times the detail of the game's web-sized copies, and a
 // picture drawn from the game copy comes out soft. Without them the game copy
 // is drawn and the script says so.
+//
+// A character remade from the art team's reference picture is different
+// (scripts/meshy-character-art.mjs marks its material "painted"). The art
+// team's old file is no longer its body, so its picture comes from the remake's
+// fuller copy (--detail) or, without that, from the game copy. And its colours
+// already carry the picture's light and shade: lit again it washes out, so it
+// is drawn in its own colours with only the rig's two rim lights on top.
 //
 // Needs Chrome or Edge (set CHROME_PATH to choose one). Rerun it when a
 // character model changes, after scripts/check-models.mjs.
@@ -38,6 +48,16 @@ const SOURCE = JSON.parse(readFileSync("scripts/character-models.manifest.json",
 const original = (id) => {
   const rel = SOURCE.models[id];
   return rel && existsSync(join(SOURCE.sourceDir, rel)) ? `/source/${rel.split("/").map(encodeURIComponent).join("/")}` : null;
+};
+const args = process.argv.slice(2);
+const detailAt = args.indexOf("--detail");
+/** The folder that holds the remakes' fuller copies (see the top), when one was named. */
+const DETAIL = detailAt < 0 ? null : resolve(args.splice(detailAt, 2)[1] ?? "");
+/** Is this game file a remake? Its material says so, in the JSON at the front of the .glb. */
+const remade = (file) => {
+  const glb = readFileSync(`${MODELS}/${file}`);
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8"));
+  return (json.materials ?? []).some((m) => m.extras?.painted);
 };
 
 /** Standing easy, turned a little to the viewer's right. */
@@ -86,12 +106,18 @@ renderer.domElement.addEventListener("webglcontextlost", () => (window.lost = tr
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.62;
-const add = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.position.set(x, y, z); scene.add(l); };
-add(0xfff3e2, 2.5, 1.8, 3.2, 4.5);   // key: warm, above and in front
-add(0xdfe4ff, 1.15, -2.4, 1.2, 4);   // fill: so dark fur and faces still read
-add(0x9b5cff, 5.2, -3.5, 2.4, -3);   // violet rim, viewer's left
-add(0xffc247, 3.4, 3.6, 1.7, -3.2);  // gold rim, viewer's right
-scene.add(new THREE.HemisphereLight(0xcab8ff, 0x1a0d33, 0.55));
+const add = (light, x, y, z) => { light.position.set(x, y, z); scene.add(light); return light; };
+const sun = (color, power, x, y, z) => add(new THREE.DirectionalLight(color, power), x, y, z);
+// A painted model keeps only the two rims; the rest are switched off for it.
+const front = [
+  sun(0xfff3e2, 2.5, 1.8, 3.2, 4.5),   // key: warm, above and in front
+  sun(0xdfe4ff, 1.15, -2.4, 1.2, 4),   // fill: so dark fur and faces still read
+  add(new THREE.HemisphereLight(0xcab8ff, 0x1a0d33, 0.55), 0, 1, 0),
+];
+sun(0x9b5cff, 5.2, -3.5, 2.4, -3);     // violet rim, viewer's left
+sun(0xffc247, 3.4, 3.6, 1.7, -3.2);    // gold rim, viewer's right
+/** How much of a painted model's colour the rim lights still catch. */
+const PAINTED_BASE = 0.5;
 
 const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
 const loader = new GLTFLoader();
@@ -123,11 +149,20 @@ window.shoot = async ({ url, clip, t, yaw, w, h, scale }) => {
   const gltf = await loader.loadAsync(url);
   window.stage = "posing " + url;
   const root = (shown = gltf.scene);
+  let painted = false;
   root.traverse((m) => {
     if (!m.isMesh) return;
     m.frustumCulled = false;
     for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap"]) if (m.material[key]) m.material[key].anisotropy = 16;
+    if (!m.material.userData.painted || !m.material.map) return;
+    painted = true;
+    m.material.emissiveMap = m.material.map; // its own colours, exactly
+    m.material.emissive.set(0xffffff);
+    m.material.color.setScalar(PAINTED_BASE);
+    m.material.toneMapped = false;
   });
+  for (const light of front) light.visible = !painted;
+  scene.environmentIntensity = painted ? 0 : 0.62;
   const pick = gltf.animations.find((a) => a.name === clip) ?? gltf.animations[0];
   if (pick) {
     const mixer = new THREE.AnimationMixer(root);
@@ -170,13 +205,13 @@ window.shoot = async ({ url, clip, t, yaw, w, h, scale }) => {
   window.stage = "copying the picture out of " + url;
   const png = renderer.domElement.toDataURL("image/png");
   window.stage = "idle";
-  return { clips: gltf.animations.map((a) => a.name), png };
+  return { clips: gltf.animations.map((a) => a.name), painted, png };
 };
 window.ready = true;
 </script>`;
 
 /* ---------- a local server: the page, three.js, the models ---------- */
-const ROOTS = { "/three/": resolve("node_modules/three"), "/models/": resolve("public/models"), "/source/": resolve(SOURCE.sourceDir) };
+const ROOTS = { "/three/": resolve("node_modules/three"), "/models/": resolve("public/models"), "/source/": resolve(SOURCE.sourceDir), ...(DETAIL ? { "/detail/": DETAIL } : {}) };
 const TYPES = { ".js": "text/javascript", ".glb": "model/gltf-binary", ".wasm": "application/wasm", ".json": "application/json" };
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -255,18 +290,28 @@ for (let i = 0; i < 100 && !(await run("window.ready === true")); i++) await sle
 
 /* ---------- the pictures ---------- */
 const index = JSON.parse(readFileSync(`${MODELS}/index.json`, "utf8"));
-const only = process.argv.slice(2);
+const only = args;
 const ids = Object.keys(index).filter((id) => only.length === 0 || only.includes(id));
 mkdirSync(`${OUT}/hero`, { recursive: true });
 
 /** Characters drawn from the game copy this run, because the art team's file was not found. */
 const soft = new Set();
+/** Remade characters drawn from the game copy this run, because no fuller copy was named or found. */
+const softRemakes = new Set();
+/** Remade characters drawn as painted this run. */
+const paintedOnes = new Set();
+/** The fullest file there is of a character, as an address on the local server; null means the game copy. */
+function fullest(id) {
+  if (!remade(index[id].file)) return original(id) ?? (soft.add(id), null);
+  const copy = `${id}/web/${id}-site.glb`;
+  return DETAIL && existsSync(join(DETAIL, copy)) ? `/detail/${copy}` : (softRemakes.add(id), null);
+}
 /** The character, drawn at twice the size asked for: scaled down afterwards it has cleaner edges than the browser's own smoothing gives. */
 async function draw(id, pose, size) {
-  const url = original(id);
-  if (!url) soft.add(id);
+  const url = fullest(id);
   const shot = await run(`window.shoot(${JSON.stringify({ url: url ?? `/models/characters/${index[id].file}`, ...pose, ...size, scale: 2 })})`);
   if (!shot.clips.includes(pose.clip)) console.warn(`  ${id}: no "${pose.clip}" clip, used "${shot.clips[0]}"`);
+  if (shot.painted) paintedOnes.add(id);
   return Buffer.from(shot.png.split(",")[1], "base64");
 }
 const save = (drawn, w, h, to, quality) => sharp(drawn).resize(w, h, { kernel: "lanczos3" }).webp({ quality, alphaQuality: 92, effort: 6 }).toFile(to);
@@ -277,7 +322,7 @@ for (const id of ids) {
   await save(await draw(id, STAND, SIZE), SIZE.w, SIZE.h, to, 88);
   bytes += statSync(to).size;
   if (HERO[id]) await save(await draw(id, HERO[id], HERO_SIZE), HERO_SIZE.w, HERO_SIZE.h, `${OUT}/hero/${id}.webp`, 88);
-  console.log(`${id}${HERO[id] ? "  + hero" : ""}`);
+  console.log(`${id}${HERO[id] ? "  + hero" : ""}${paintedOnes.has(id) ? "  (a remake, drawn as painted)" : ""}`);
 }
 
 // Everyone with a model on disk is listed, whether or not it was redrawn this run.
@@ -288,6 +333,7 @@ for (const [id, entry] of Object.entries(index)) {
 }
 writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
 console.log(`${ids.length} pictures, ${(bytes / 1024 / ids.length).toFixed(0)} KB each on average; ${Object.keys(list).length} listed in ${LIST}`);
+if (softRemakes.size) console.warn(`SOFT: ${softRemakes.size} remade and drawn from the game copy; name the folder of their fuller copies with --detail: ${[...softRemakes].join(", ")}`);
 if (soft.size) console.warn(`SOFT: ${soft.size} drawn from the game copy because the art team's file is not under ${SOURCE.sourceDir}: ${[...soft].join(", ")}`);
 
 ws.close();

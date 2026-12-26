@@ -13,6 +13,9 @@
 //              onto the artists' rig, so the model keeps its skeleton and its own clips.
 // A model given as "meshy:<name>" IS Meshy's rigged file of that name (the pets, which the
 // artists delivered without a skeleton), with its clips renamed to their game names.
+// A character remade from the art team's reference picture is left alone: its game file was
+// built by scripts/meshy-character-build.mjs (its material is marked "painted"), and making it
+// again from the manifest's file would put the old body back. Delete the game file to do that.
 //
 // What it does: drops duplicate/unused data, resizes every texture to at most
 // --texture px and re-encodes it as WebP, then meshopt-compresses geometry
@@ -129,12 +132,24 @@ async function optimize(input, output, textureSize, { inPlace = false, clipsFor 
   console.log(`${output}  ${mb(input)} MB -> ${mb(output)} MB`);
 }
 
+/** Is the game file already there a remake? Its material says so, in the JSON at the front of the .glb. */
+function remade(file) {
+  if (!existsSync(file)) return false;
+  const glb = readFileSync(file);
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8"));
+  return (json.materials ?? []).some((mat) => mat.extras?.painted);
+}
+
 const manifestPath = flag("--manifest");
 if (manifestPath) {
   const m = JSON.parse(readFileSync(manifestPath, "utf8"));
   const only = flag("--only")?.split(",");
   for (const [id, rel] of Object.entries(m.models)) {
     if (only && !only.includes(id)) continue;
+    if (remade(join(m.outDir, `${id}.glb`))) {
+      console.log(`skip ${id}: a remake built by scripts/meshy-character-build.mjs (delete its game file to go back to the manifest's)`);
+      continue;
+    }
     try {
       const meshy = rel.startsWith("meshy:") ? rel.slice(6) : null;
       const input = meshy ? join(MESHY_ANIM, meshy, "anim.glb") : join(m.sourceDir, rel);

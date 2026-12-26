@@ -243,11 +243,9 @@
     "file": "rare-deezy-chimp.glb",
     "lite": "lite/rare-deezy-chimp.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -256,7 +254,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-ella": {
