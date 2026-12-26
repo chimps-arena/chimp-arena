@@ -314,6 +314,9 @@ export function markStage(stage: Stage) {
     visit.gfx = undefined;
   }
   if (visit.stage === stage) return;
+  // "open" is where a visit starts. A player who comes back to the game from another page of the
+  // site opens the page again after the game inside it has already said "door": keep that.
+  if (stage === "open") return;
   visit.stage = stage;
   visit.stageAt = visit.seen = Date.now();
   save();

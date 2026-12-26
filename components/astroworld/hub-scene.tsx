@@ -1531,9 +1531,11 @@ const World3D = memo(function World3D({
         // Say so (HubScene shows a way back in) instead of leaving a frozen picture.
         // A phone also takes them from a page nobody is looking at; that says nothing about memory.
         gl.domElement.addEventListener("webglcontextlost", (e) => {
+          // Leaving the game for another page of the site takes this canvas off the page, and the
+          // 3D library then hands the graphics back on purpose. Nothing went wrong: say nothing.
+          if (closing.current || !gl.domElement.isConnected) return;
           // Lets the browser hand them back when it can ("webglcontextrestored").
           e.preventDefault();
-          if (closing.current) return;
           const background = document.hidden;
           noteProblem("graphics-lost", background ? "webglcontextlost in the background" : "webglcontextlost");
           onGraphicsLost(background);

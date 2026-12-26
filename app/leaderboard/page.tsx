@@ -3,6 +3,7 @@
 import { useSession } from "@/components/session-provider";
 import { LeaderboardTables } from "@/components/leaderboard-tables";
 import { ArenaLeaderboard } from "@/components/arena-leaderboard";
+import { CrewRace } from "@/components/crew-race";
 import { PageHeader } from "@/components/hud";
 
 export default function LeaderboardPage() {
@@ -19,6 +20,8 @@ export default function LeaderboardPage() {
             : "Crew standings are the whole game. Individual XP is the fuel."
         }
       />
+      {/* this week's race first: the all-time totals below barely move from day to day */}
+      <CrewRace mySlug={me?.player?.crewSlug ?? null} />
       <LeaderboardTables
         initial={null}
         highlightWallet={me?.player?.wallet ?? null}
