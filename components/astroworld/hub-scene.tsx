@@ -1513,6 +1513,9 @@ const World3D = memo(function World3D({
         // A phone short of memory takes the graphics away before it closes the page.
         // Say so (HubScene shows a way back in) instead of leaving a frozen picture.
         gl.domElement.addEventListener("webglcontextlost", (e) => {
+          // Leaving the game for another page of the site takes this canvas off the page, and the
+          // 3D library then hands the graphics back on purpose. Nothing went wrong: say nothing.
+          if (!gl.domElement.isConnected) return;
           e.preventDefault();
           noteProblem("graphics-lost", "webglcontextlost");
           onGraphicsLost();
