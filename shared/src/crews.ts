@@ -131,11 +131,45 @@ export function readPassClaims(claims: unknown, nowS: number): PlayerPass | null
  * What counts: XP from the site's missions, and Glory from Arena matches. The
  * founders' wording was "XP"; Glory did not exist then, and without it nothing
  * a player does in Astroworld would move their crew. Each can be switched off
- * here. Guests never count. One thing to know about Glory: a match against
- * the Arena's bots earns it too, so a crew can grind for the banner; it buys
- * nothing, which is why that is allowed.
+ * here. Guests never count. Glory counts only up to a daily amount for each
+ * member (CREW_GLORY_DAILY_CAP below).
  */
 export const CREW_SCORE_COUNTS = { missionXp: true, arenaGlory: true } as const;
+
+/**
+ * At most this much of one member's Arena Glory counts toward their crew on
+ * one UTC day. Their own Glory, rank and place on the Arena leaderboard are
+ * not touched.
+ *
+ * Why: a match is worth 150 to 440 Glory, takes about three minutes and can be
+ * played against the Arena's bots all day, while a strong day of missions is a
+ * few hundred XP (the best on record is about 1,000). Uncapped, one member
+ * with a free afternoon outscores a whole crew's week of missions, and the
+ * race stops being about how many members turn up. 500 is about two good
+ * matches, or a good day of missions.
+ */
+export const CREW_GLORY_DAILY_CAP = 500;
+
+/**
+ * What each member's Arena matches add to their crew: every UTC day's Glory up
+ * to the cap, added up. `day` is the day a match ended on ("YYYY-MM-DD").
+ */
+export function crewGloryByMember(matches: readonly { wallet: string; day: string; glory: number }[], cap: number = CREW_GLORY_DAILY_CAP): Map<string, number> {
+  const days = new Map<string, Map<string, number>>();
+  for (const m of matches) {
+    if (!(m.glory > 0)) continue;
+    let mine = days.get(m.wallet);
+    if (!mine) days.set(m.wallet, (mine = new Map()));
+    mine.set(m.day, (mine.get(m.day) ?? 0) + m.glory);
+  }
+  const out = new Map<string, number>();
+  for (const [wallet, mine] of days) {
+    let sum = 0;
+    for (const glory of mine.values()) sum += Math.min(cap, glory);
+    out.set(wallet, sum);
+  }
+  return out;
+}
 
 const WEEK_MS = 7 * 86_400_000;
 
@@ -212,4 +246,6 @@ export interface CrewWeekResponse {
   standings: CrewWeekEntry[];
   /** Last week's winner, whose banners fly this week. Null: nobody scored last week. */
   reigning: CrewWeekEntry | null;
+  /** The most Arena Glory one member can add to their crew in a day. Null: Glory does not count. */
+  gloryDailyCap: number | null;
 }

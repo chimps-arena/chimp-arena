@@ -11,7 +11,9 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  CREW_GLORY_DAILY_CAP,
   CREW_SCORE_COUNTS,
+  crewGloryByMember,
   crewWeekEndsAt,
   crewWeekStart,
   crewWeekWinner,
@@ -59,11 +61,12 @@ async function playerScores(db: SupabaseClient, weekStart: string): Promise<Map<
   }
 
   if (CREW_SCORE_COUNTS.arenaGlory) {
-    // `day` is the UTC day the match ended on, so a week is seven of them.
-    const rows = await allRows<{ wallet: string; glory: number }>((from, to) =>
-      db.from("arena_matches").select("wallet, glory").gte("day", weekStart).lt("day", shiftCrewWeek(weekStart, 1)).not("wallet", "like", "guest_%").order("id").range(from, to),
+    // `day` is the UTC day the match ended on, so a week is seven of them. A member's Glory
+    // counts up to a daily amount (see CREW_GLORY_DAILY_CAP for why).
+    const rows = await allRows<{ wallet: string; day: string; glory: number }>((from, to) =>
+      db.from("arena_matches").select("wallet, day, glory").gte("day", weekStart).lt("day", shiftCrewWeek(weekStart, 1)).not("wallet", "like", "guest_%").order("id").range(from, to),
     );
-    for (const r of rows) add(r.wallet, r.glory);
+    for (const [wallet, glory] of crewGloryByMember(rows)) add(wallet, glory);
   }
   return scores;
 }
@@ -97,6 +100,7 @@ function entry(row: CrewWeekScore): CrewWeekEntry | null {
 export async function readCrewWeek(db: SupabaseClient, now = Date.now()): Promise<CrewWeekResponse> {
   const weekStart = crewWeekStart(now);
   const endsAt = new Date(crewWeekEndsAt(weekStart)).toISOString();
+  const gloryDailyCap = CREW_SCORE_COUNTS.arenaGlory ? CREW_GLORY_DAILY_CAP : null;
   try {
     const [thisWeek, lastWeek] = await Promise.all([crewWeek(db, weekStart), crewWeek(db, shiftCrewWeek(weekStart, -1))]);
     const winner = crewWeekWinner(lastWeek);
@@ -106,9 +110,10 @@ export async function readCrewWeek(db: SupabaseClient, now = Date.now()): Promis
       endsAt,
       standings: thisWeek.map(entry).filter((e): e is CrewWeekEntry => e !== null),
       reigning: winner ? entry(winner) : null,
+      gloryDailyCap,
     };
   } catch (err) {
     console.error("crew race: the week's scores could not be read", err instanceof ReadError ? err.message : err);
-    return { ready: false, weekStart, endsAt, standings: [], reigning: null };
+    return { ready: false, weekStart, endsAt, standings: [], reigning: null, gloryDailyCap };
   }
 }

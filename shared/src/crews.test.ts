@@ -103,6 +103,25 @@ describe("the weekly crew race", () => {
     ]);
   });
 
+  it("counts each member's Glory up to the daily cap, one day at a time", async () => {
+    const { crewGloryByMember, CREW_GLORY_DAILY_CAP } = await import("./crews");
+    expect(CREW_GLORY_DAILY_CAP).toBe(500);
+    const glory = crewGloryByMember([
+      { wallet: "grinder", day: "2026-12-26", glory: 440 },
+      { wallet: "grinder", day: "2026-12-26", glory: 430 }, // the day is full from here on
+      { wallet: "grinder", day: "2026-12-26", glory: 370 },
+      { wallet: "grinder", day: "2026-12-27", glory: 210 }, // a new day counts again
+      { wallet: "casual", day: "2026-12-26", glory: 150 },
+      { wallet: "casual", day: "2026-12-26", glory: 0 }, // a match without a kill
+      { wallet: "idle", day: "2026-12-26", glory: 0 },
+    ]);
+    expect(glory.get("grinder")).toBe(500 + 210);
+    expect(glory.get("casual")).toBe(150);
+    expect(glory.has("idle")).toBe(false);
+    // With no cap everything counts.
+    expect(crewGloryByMember([{ wallet: "a", day: "2026-12-26", glory: 900 }], Infinity).get("a")).toBe(900);
+  });
+
   it("breaks a level score by turnout, and names no winner of an empty week", async () => {
     const { crewWeekWinner, rankCrewWeek } = await import("./crews");
     const level = [

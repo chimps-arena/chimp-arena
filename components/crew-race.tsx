@@ -47,7 +47,7 @@ export function CrewRace({ mySlug }: { mySlug?: string | null }) {
   }, []);
 
   if (!week?.ready) return null;
-  const { standings, reigning } = week;
+  const { standings, reigning, gloryDailyCap } = week;
   const top = standings[0]?.score ?? 0;
 
   return (
@@ -101,7 +101,8 @@ export function CrewRace({ mySlug }: { mySlug?: string | null }) {
       </div>
 
       <p className="max-w-prose text-xs text-muted">
-        Every member counts: mission XP and Arena Glory earned this week add to your crew&apos;s score. The winning crew flies its banners in the Arena for the next week. It is for standing only: it pays nothing. Guest
+        Every member counts: mission XP and Arena Glory earned this week add to your crew&apos;s score.
+        {gloryDailyCap ? ` Arena Glory counts up to ${gloryDailyCap.toLocaleString()} a day for each member, so a crew wins by turning up.` : ""} The winning crew flies its banners in the Arena for the next week. It is for standing only: it pays nothing. Guest
         accounts don&apos;t count.
       </p>
     </section>
