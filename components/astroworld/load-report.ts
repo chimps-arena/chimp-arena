@@ -12,9 +12,9 @@
  *
  * The next time the game opens on that device, a note that never said goodbye
  * means the page was closed under the player. Two things follow:
- *  - this visit and the next week's run on the lightest graphics
- *    (quality.ts reads closedUnexpectedly), so nobody is stuck with a page
- *    that keeps closing, and
+ *  - this visit and the next day's run on the lightest graphics, a week's if it
+ *    happens again within that day (quality.ts reads closedUnexpectedly), so
+ *    nobody is stuck with a page that keeps closing, and
  *  - one short report goes to the site (app/api/astroworld/trace): the stage
  *    it died at and what kind of device it was. That is how we learn which
  *    phones cannot hold the game, and where in loading they give up.
@@ -80,6 +80,12 @@ const KEY = "astroworld:visit:v1";
 // closing the site later was counted as the game closing by itself, and set this for a week.
 const SAFE_KEY = "astroworld:safe-until:v2";
 const SAFE_FOR_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * The first unexplained close costs a day on the lightest graphics, not a week: from the page's
+ * side a laptop put to sleep, or a browser ended from the task bar, looks exactly like a phone
+ * that ran out of memory. A second one while the first still counts is a pattern: a week.
+ */
+const SAFE_FIRST_MS = 24 * 60 * 60 * 1000;
 /** A note older than this says nothing about today. */
 const FRESH_MS = 6 * 60 * 60 * 1000;
 const BEAT_MS = 5_000;
@@ -189,10 +195,14 @@ function start() {
   started = true;
   const before = read<Visit>(KEY);
   const now = Date.now();
-  if (before && !before.ended && !before.away && !before.left && now - before.seen < FRESH_MS) {
+  // A browser that set this tab aside to save memory (Chrome and Edge do it to tabs nobody is
+  // using, and say so on the reload) did not have the game fail under a player.
+  const setAside = (document as Document & { wasDiscarded?: boolean }).wasDiscarded === true;
+  if (before && !before.ended && !before.away && !before.left && !setAside && now - before.seen < FRESH_MS) {
     previous = before;
     try {
-      localStorage.setItem(SAFE_KEY, String(now + SAFE_FOR_MS));
+      const again = Number(read<number>(SAFE_KEY)) > now;
+      localStorage.setItem(SAFE_KEY, String(now + (again ? SAFE_FOR_MS : SAFE_FIRST_MS)));
     } catch {
       /* storage blocked: this visit only */
     }
@@ -210,6 +220,18 @@ function start() {
     save();
   }, BEAT_MS);
   document.addEventListener("visibilitychange", () => {
+    if (!visit) return;
+    visit.away = document.hidden;
+    visit.seen = Date.now();
+    save();
+  });
+  // A tab the browser freezes (the step before it sets one aside) is as good as in the background.
+  document.addEventListener("freeze", () => {
+    if (!visit) return;
+    visit.away = true;
+    save();
+  });
+  document.addEventListener("resume", () => {
     if (!visit) return;
     visit.away = document.hidden;
     visit.seen = Date.now();

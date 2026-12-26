@@ -79,8 +79,13 @@ export async function POST(req: Request) {
   put("geometries", num(g.geo, 1_000_000));
   put("textures", num(g.tex, 1_000_000));
   put("shaders", num(g.prog, 100_000));
-  put("drawCalls", num(g.calls, 1_000_000));
-  put("triangles", num(g.tris, 1_000_000_000));
+  // With the glow on (High graphics) a frame ends in a full-screen pass, and the counter has only
+  // seen that one call: the scene's own count is not in it, so it is left out.
+  const calls = num(g.calls, 1_000_000);
+  if (calls !== null && calls > 2) {
+    put("drawCalls", calls);
+    put("triangles", num(g.tris, 1_000_000_000));
+  }
   put("scriptMB", num(g.heapMB, 1_000_000));
   if (typeof d.screen === "string" && /^\d{2,5}x\d{2,5}$/.test(d.screen)) context.screen = d.screen;
   put("dpr", num(d.dpr, 10));
