@@ -1,0 +1,33 @@
+{
+  "_": "Animation sets bought from Meshy's library (scripts/meshy-animate.mjs --set <name>): [Meshy action id, the clip's name in the game model]. The names are what shared/src/model-clips.ts maps to moves. 3 credits a clip, plus 5 for the rig. The combat set was picked on a pilot (rare-rambo) by each clip's own ground speed against the game's: a 0.3 m/s creep is no use to a player moving at 5.",
+  "combat": {
+    "rig": "biped",
+    "clips": [
+      [89, "Rifle_Idle"],
+      [98, "Rifle_Jog"],
+      [654, "Rifle_Run"],
+      [685, "Rifle_Back"],
+      [616, "Crouch_Walk"],
+      [170, "Reload"],
+      [183, "Death"],
+      [184, "Death_Forward"]
+    ]
+  },
+  "dog": {
+    "rig": "quadruped",
+    "clips": [
+      [1097, "Idle"],
+      [1107, "Walk"],
+      [1106, "Run"],
+      [1108, "Wag_Tail"]
+    ]
+  },
+  "cat": {
+    "rig": "quadruped",
+    "clips": [
+      [1055, "Idle"],
+      [1061, "Walk"],
+      [1058, "Run"]
+    ]
+  }
+}

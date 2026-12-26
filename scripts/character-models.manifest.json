@@ -3,6 +3,7 @@
   "outDir": "public/models/characters",
   "texture": 1024,
   "rootInPlace": true,
+  "meshyClips": true,
   "models": {
     "std-alena-the-wrench": "Common/Alena The Wrench/Alena The Wrench - Mesh - Low Poly - 3K - Animations.glb",
     "std-alisa": "Common/Alisa/Alisa - Mesh - Low Poly - 3K - Rigged Character + Animations.glb",

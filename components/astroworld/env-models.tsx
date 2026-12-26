@@ -10,11 +10,12 @@
  * side to `size` metres, `fit: "height"` scales the height (towers).
  */
 
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { leanTextures, modelFile } from "./texture-budget";
 import * as THREE from "three";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ModelErrorBoundary } from "./model-error-boundary";
 
 export type EnvId =
@@ -24,6 +25,7 @@ export type EnvId =
   | "bunker"
   | "cargo-box"
   | "chimp-stand"
+  | "dome"
   | "foundry"
   | "fuel-tank-1"
   | "fuel-tank-2"
@@ -32,13 +34,15 @@ export type EnvId =
   | "fuel-tank-5"
   | "greenhouse"
   | "hangar"
+  | "observatory"
   | "outpost"
   | "rock-armory-front"
   | "ship-docking-stand"
   | "tall-comms-tower"
   | "solar-panel-1"
   | "solar-panel-2"
-  | "vault";
+  | "vault"
+  | "yard";
 
 export const ENV_IDS: EnvId[] = [
   "armory",
@@ -61,6 +65,10 @@ export const ENV_IDS: EnvId[] = [
   "solar-panel-1",
   "solar-panel-2",
   "vault",
+  // Made with Meshy from each type's own NFT painting (scripts/meshy-build.mjs <type> --art), 2026-12-25.
+  "dome",
+  "observatory",
+  "yard",
 ];
 
 export type PetId = "astrodog" | "astrokitty";
@@ -170,8 +178,11 @@ export function preloadEnv(ids: EnvId[]) {
 /* ------------------------------ pets ------------------------------ */
 
 /**
- * A companion pet that pads around a small loop near its spot. The pet models
- * aren't rigged, so the motion is a body bob and sway, not a walk cycle.
+ * A companion pet that goes round a small loop near its spot: it walks, stops to look about
+ * (the dog wags its tail), walks on, breaks into a run, rests. The models have real animal
+ * skeletons and clips (rigged and animated with Meshy: scripts/meshy-animate.mjs), and the
+ * walk and run are played at the speed the pet is really covering ground, so its paws grip.
+ * A pet model without clips still gets the old bob and sway.
  */
 /** A pet; if its model fails to download it is left out instead of crashing the game. */
 export function Pet(props: { id: PetId; size: number; radius?: number; speed?: number; phase?: number }) {
@@ -182,28 +193,115 @@ export function Pet(props: { id: PetId; size: number; radius?: number; speed?: n
   );
 }
 
+type PetMove = "idle" | "wag" | "walk" | "run";
+/** A pet's day, over and over: seconds, and what it does with them. */
+const PET_DAY: [number, PetMove][] = [
+  [9, "walk"],
+  [4, "wag"],
+  [6, "walk"],
+  [2.5, "run"],
+  [4.5, "idle"],
+];
+const PET_DAY_S = PET_DAY.reduce((n, [s]) => n + s, 0);
+/** How much faster than its walk a pet goes round its loop when it runs. */
+const PET_RUN = 2.6;
+/** Ground each pet's clips cover at their own speed: metres a second per metre of the pet's height (measured on the models). */
+const PET_PACE: Record<PetId, { walk: number; run: number }> = {
+  astrodog: { walk: 1.0, run: 5.8 },
+  astrokitty: { walk: 0.76, run: 2.6 },
+};
+const PET_CLIPS: Record<PetMove, string> = { idle: "Idle", wag: "Wag_Tail", walk: "Walk", run: "Run" };
+
+interface PetRuntime {
+  model: THREE.Object3D;
+  mixer: THREE.AnimationMixer | null;
+  acts: Partial<Record<PetMove, THREE.AnimationAction>>;
+  now: PetMove | null;
+  /** How far round its loop it is, and how fast it is going round (0 resting, 1 walking, PET_RUN running; eased). */
+  u: number;
+  rate: number;
+}
+
+/** One pet's own copy of the model, `size` metres tall, paws on y = 0, with its clips ready. */
+function makePet(scene: THREE.Object3D, clips: THREE.AnimationClip[], size: number): PetRuntime {
+  const rigged = clips.length > 0;
+  if (!rigged) return { model: fitted(scene, "height", size), mixer: null, acts: {}, now: null, u: 0, rate: 0 };
+  // A skinned model's size is its skeleton's pose, not its raw mesh (which sits at 1/100 under the bones).
+  const model = cloneSkinned(scene);
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model, true);
+  const k = size / Math.max(box.max.y - box.min.y, 1e-6);
+  const c = box.getCenter(new THREE.Vector3());
+  model.scale.setScalar(k);
+  model.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+  model.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; // skinned bounds lag behind the animation
+  });
+  const mixer = new THREE.AnimationMixer(model);
+  const acts: PetRuntime["acts"] = {};
+  for (const move of Object.keys(PET_CLIPS) as PetMove[]) {
+    const clip = clips.find((a) => a.name === PET_CLIPS[move]);
+    if (clip) acts[move] = mixer.clipAction(clip);
+  }
+  return { model, mixer, acts, now: null, u: 0, rate: 0 };
+}
+
 function PetInner({ id, size, radius = 2.5, speed = 0.35, phase = 0 }: { id: PetId; size: number; radius?: number; speed?: number; phase?: number }) {
   const gltf = useGLTF(modelFile(petUrl(id)), false, true, leanTextures);
-  const model = useMemo(() => fitted(gltf.scene, "height", size), [gltf.scene, size]);
+  const pet = useMemo(() => makePet(gltf.scene, gltf.animations, size), [gltf.scene, gltf.animations, size]);
   const body = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => tickPet(body.current, clock.elapsedTime * speed + phase, radius, size));
+  useEffect(() => () => void pet.mixer?.stopAllAction(), [pet]);
+  useFrame(({ clock }, dt) => tickPet(body.current, pet, id, clock.elapsedTime, Math.min(dt, 0.1), speed, phase, radius, size));
   return (
     <group ref={body}>
-      <primitive object={model} />
+      <primitive object={pet.model} />
     </group>
   );
 }
 
-/** Frame step for a pet (outside the component: it mutates a three.js object). */
-function tickPet(g: THREE.Group | null, t: number, radius: number, size: number) {
+/** Frame step for a pet (outside the component: it mutates three.js objects). */
+function tickPet(g: THREE.Group | null, pet: PetRuntime, id: PetId, time: number, dt: number, speed: number, phase: number, radius: number, size: number) {
   if (!g) return;
-  // A lazy figure-eight, facing the way it's going, with a trotting bob.
-  const x = Math.sin(t) * radius;
-  const z = Math.sin(t * 2) * radius * 0.5;
+  if (!pet.mixer) {
+    // No skeleton: a lazy figure-eight, facing the way it's going, with a trotting bob.
+    const t = time * speed + phase;
+    g.position.set(Math.sin(t) * radius, Math.abs(Math.sin(t * 14)) * 0.05 * size, Math.sin(t * 2) * radius * 0.5);
+    g.rotation.set(0, Math.atan2(Math.cos(t) * radius, Math.cos(t * 2) * radius), Math.sin(t * 14) * 0.04);
+    return;
+  }
+  // Where it is in its day.
+  let at = (time + phase * 7) % PET_DAY_S;
+  let doing: PetMove = "idle";
+  for (const [s, what] of PET_DAY) {
+    if (at < s) {
+      doing = what;
+      break;
+    }
+    at -= s;
+  }
+  const want = doing === "run" ? PET_RUN : doing === "walk" ? 1 : 0;
+  pet.rate += (want - pet.rate) * (1 - Math.exp(-4 * dt));
+  pet.u += pet.rate * speed * dt;
+  // The same figure-eight, gone round only while it is on the move.
+  const t = pet.u + phase;
   const dx = Math.cos(t) * radius;
   const dz = Math.cos(t * 2) * radius;
-  g.position.set(x, Math.abs(Math.sin(t * 14)) * 0.05 * size, z);
-  g.rotation.set(0, Math.atan2(dx, dz), Math.sin(t * 14) * 0.04);
+  g.position.set(Math.sin(t) * radius, 0, Math.sin(t * 2) * radius * 0.5);
+  g.rotation.y = Math.atan2(dx, dz);
+  const metresPerSecond = Math.hypot(dx, dz) * pet.rate * speed;
+
+  const moving = pet.rate > 0.25;
+  let move: PetMove = moving ? (pet.rate > (1 + PET_RUN) / 2 ? "run" : "walk") : doing === "wag" ? "wag" : "idle";
+  if (!pet.acts[move]) move = move === "run" ? "walk" : "idle";
+  const next = pet.acts[move];
+  if (next && move !== pet.now) {
+    const prev = pet.now ? pet.acts[pet.now] : undefined;
+    next.reset().fadeIn(0.3).play();
+    prev?.fadeOut(0.3);
+    pet.now = move;
+  }
+  if (next) next.timeScale = move === "walk" || move === "run" ? THREE.MathUtils.clamp(metresPerSecond / (PET_PACE[id][move] * size), 0.6, 1.8) : 1;
+  pet.mixer.update(dt);
 }
 
 export function preloadPets() {

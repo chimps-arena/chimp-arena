@@ -17,7 +17,7 @@ import { leanTextures } from "./texture-budget";
 import { quality } from "./quality";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { mapClips, resolveRole, type CharacterLook, type ClipRole } from "@chimp-arena/shared";
+import { mapClips, resolveAs, RELOAD_MS, type CharacterLook, type ClipRole } from "@chimp-arena/shared";
 import { ChimpRig, HeldRifle, type PoseInput } from "./chimp-rig";
 
 const MODEL_DIR = "/models/characters/";
@@ -108,19 +108,27 @@ import { ModelErrorBoundary } from "./model-error-boundary";
 
 /**
  * The artists' models come with six clips: idle, walk, run, jump and two
- * emotes. Nothing for holding a rifle, crouching or dying. Those are built
- * here, on top of whatever clip is playing, by moving the model's own bones:
+ * emotes. A model that has been through scripts/meshy-animate.mjs also has
+ * combat clips made on its own body: a ready stance, a jog and a run with a
+ * rifle, a backpedal, a crouched walk, a reload and two deaths. A model that
+ * has not falls back to the nearest move it does have (shared/model-clips).
+ *
+ * On top of whatever clip is playing, the model's own bones are moved:
  *
  *  - Rifle: the rifle sits at the right shoulder, pointing where the player
  *    aims. Both arms are bent to reach it (two-bone IK), so the hands stay on
  *    the grip and the fore-end through walking, running and recoil. Sprinting
- *    lowers it across the chest.
- *  - Crouch: the hips drop and both legs are bent so the feet stay where the
- *    clip put them.
- *  - Death: the body falls onto its back and stays down.
+ *    lowers it across the chest. Reloading takes the left hand down to the
+ *    magazine, to the belt and back.
+ *  - Legs: they turn toward where the body is actually going, and the spine
+ *    turns back, so a player who sidesteps keeps facing where they aim instead
+ *    of walking forward while sliding sideways.
+ *  - Crouch, where there is no crouched clip: the hips drop and both legs are
+ *    bent so the feet stay where the clip put them.
+ *  - Death, where there is no death clip: the body tips onto its back.
  *
- * All of it is skipped for characters who aren't armed, crouched or dead,
- * which is everyone in the Core.
+ * The bone work is skipped for characters who are standing or walking straight,
+ * unarmed and upright, which is nearly everyone in the Core.
  */
 
 type Bone = THREE.Object3D;
@@ -144,27 +152,81 @@ interface GlbRuntime {
   actions: Partial<Record<string, THREE.AnimationAction>>;
   roles: Partial<Record<ClipRole, string>>;
   bones: Skeleton;
+  /** For turning the legs under a body that keeps aiming: the spine joints from the hips up to the chest, how the model's nodes above the skeleton are turned, and "up" as the hips' parent sees it. */
+  spineChain: Bone[];
+  above: THREE.Quaternion;
+  up: THREE.Vector3;
+  /** The bones turned on top of the clip (hips and spine), each with the clip's own value and the value left there last frame. */
+  touched: Touched[];
+  /** The same for the hips' height, which a crouch lowers. */
+  hipsAt: { clean: THREE.Vector3; mine: THREE.Vector3 };
   current: string | null;
+  /** The move whose clip is playing (after falling back to one the model has). */
+  playing: ClipRole | null;
   /** Eased 0..1 blends. */
   armed: number;
   crouch: number;
   fall: number;
   lowReady: number;
+  /** How far the legs are turned toward where the body is going, radians (eased). */
+  twist: number;
+  /** Going backwards (the clip runs in reverse); and running, not walking. Both with some give, so neither flickers. */
+  backward: boolean;
+  fast: boolean;
+  /** Seconds into a reload; 0 when not reloading. */
+  reload: number;
+  /** Which way this death falls. */
+  fallFront: boolean;
+  wasDead: boolean;
   /** Animation time not yet applied (far-away characters update less often). */
   owed: number;
   frame: number;
 }
 
+/**
+ * How fast each move's clip covers ground at its own speed: metres a second on a body of
+ * TARGET_HEIGHT, measured on the models (the speed of a foot against the hips while that foot
+ * is on the ground). A clip played at "real speed / this" keeps its feet from sliding.
+ * The game's own paces are 2.6 crouched, 3.4 aiming, 5.2 walking and 8.6 sprinting, so its
+ * "walk" is a run: playing the artists' 1.45 m/s walk for it is what made bodies skate.
+ */
+const PACE: Partial<Record<ClipRole, number>> = { walk: 1.45, run: 4.9, crouch: 1.35, rifleWalk: 1.95, rifleRun: 5.6, rifleBack: 1.1 };
+/** A clip is never played slower or faster than this, however far the real speed is from its own. */
+const SLOWEST = 0.65;
+const FASTEST = 1.8;
+const RELOAD_S = RELOAD_MS / 1000;
+
+type Roles = Partial<Record<ClipRole, string>>;
+
+/** Walk or run? Whichever clip's own speed is nearer the real one; `fast` is last frame's answer, kept unless the speed has clearly moved on. */
+function gait(speed: number, have: Roles, slow: ClipRole, quick: ClipRole, fast: boolean): boolean {
+  const a = resolveAs(slow, have);
+  const b = resolveAs(quick, have);
+  if (!a || !b || a === b) return false;
+  const pa = PACE[a];
+  const pb = PACE[b];
+  // Clips nobody has measured: the old rule (only a sprint runs).
+  const from = pa && pb ? Math.sqrt(pa * pb) * 1.15 : 6.5;
+  return speed > from * (fast ? 0.85 : 1);
+}
+
 /** Which move to play for this pose. */
-function roleFor(p: PoseInput): ClipRole {
-  if (p.dead) return "death";
+function roleFor(rt: GlbRuntime, p: PoseInput): ClipRole {
+  if (p.dead) return rt.fallFront ? "deathFront" : "death";
   if (p.seated) return "drive";
   if (p.y > 0.15) return "jump";
-  if (p.armed) return p.speed > 0.5 ? (p.speed > 6.5 ? "run" : "rifleWalk") : "rifleIdle";
-  if (p.crouch) return p.speed > 0.4 ? "crouch" : "idle";
-  if (p.speed > 6.5) return "run";
-  if (p.speed > 0.4) return "walk";
-  return "idle";
+  if (p.armed) {
+    // Crouched and still keeps the plain stance under the squat: the ready stance is already half-way down, and the two together sat the body on the floor.
+    if (p.speed <= 0.5) return p.reloading ? "reload" : p.crouch ? "idle" : "rifleIdle";
+    if (p.crouch && rt.roles.crouch) return "crouch";
+    rt.fast = gait(p.speed, rt.roles, "rifleWalk", "rifleRun", rt.fast);
+    if (rt.fast) return "rifleRun";
+    return rt.backward && rt.roles.rifleBack ? "rifleBack" : "rifleWalk";
+  }
+  if (p.speed <= 0.4) return "idle";
+  if (p.crouch) return "crouch";
+  rt.fast = gait(p.speed, rt.roles, "walk", "run", rt.fast);
+  return rt.fast ? "run" : "walk";
 }
 
 /** three.js strips ":" from names, so Mixamo's "mixamorig:Spine2" arrives as "mixamorigSpine2". */
@@ -273,6 +335,70 @@ function solveLimb(limb: Limb, target: THREE.Vector3, pole: THREE.Vector3, weigh
   }
 }
 
+/**
+ * A bone the game turns on top of its clip. The animation mixer only writes a bone when the
+ * clip's value for it has changed since the frame before, so a joint the clip holds still (a
+ * spine joint through a whole run, the hips' height in a stance) keeps whatever was added to it
+ * last frame, and adding to it again every frame spins it round or sinks it through the floor.
+ * So before anything is added, a bone still holding last frame's result gets the clip's own value back.
+ */
+interface Touched {
+  bone: Bone;
+  clean: THREE.Quaternion;
+  mine: THREE.Quaternion;
+}
+function fresh(rt: GlbRuntime) {
+  for (const t of rt.touched) {
+    if (t.bone.quaternion.equals(t.mine)) t.bone.quaternion.copy(t.clean);
+    else t.clean.copy(t.bone.quaternion);
+  }
+  const hips = rt.bones.hips;
+  if (!hips) return;
+  if (hips.position.equals(rt.hipsAt.mine)) hips.position.copy(rt.hipsAt.clean);
+  else rt.hipsAt.clean.copy(hips.position);
+}
+/** Remember what this frame left on those bones. */
+function settle(rt: GlbRuntime) {
+  for (const t of rt.touched) t.mine.copy(t.bone.quaternion);
+  if (rt.bones.hips) rt.hipsAt.mine.copy(rt.bones.hips.position);
+}
+
+/** Where "up" points for a bone whose parent is turned by `frame` (world up, seen from inside that frame). */
+const UP = new THREE.Vector3(0, 1, 0);
+const qFrame = new THREE.Quaternion();
+const qTurn = new THREE.Quaternion();
+const qInv = new THREE.Quaternion();
+
+/**
+ * Turn the legs toward where the body is going and the spine back by the same amount, shared
+ * between its joints, so the chest (and the rifle) keep facing where the player aims.
+ * `angle`: radians about straight up, positive to the body's left.
+ */
+function turnLegs(rt: GlbRuntime, angle: number) {
+  const { hips } = rt.bones;
+  if (!hips) return;
+  hips.quaternion.premultiply(qTurn.setFromAxisAngle(rt.up, angle));
+  const n = rt.spineChain.length;
+  if (!n) return;
+  qFrame.copy(rt.above).multiply(hips.quaternion);
+  for (const bone of rt.spineChain) {
+    vAxis.copy(UP).applyQuaternion(qInv.copy(qFrame).invert());
+    bone.quaternion.premultiply(qTurn.setFromAxisAngle(vAxis, -angle / n));
+    qFrame.multiply(bone.quaternion);
+  }
+}
+
+/** Where the left hand goes during a reload, in the rifle's own space: the fore-end and the magazine. The belt is found on the body. */
+const HAND_FORE = new THREE.Vector3(0.02, -0.04, 0.3);
+const HAND_MAG = new THREE.Vector3(0.0, -0.17, 0.09);
+const vFore = new THREE.Vector3();
+const vMag = new THREE.Vector3();
+const vBelt = new THREE.Vector3();
+const smooth = (x: number) => {
+  const t = THREE.MathUtils.clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
 const footL = new THREE.Vector3();
 const footR = new THREE.Vector3();
 const footLq = new THREE.Quaternion();
@@ -322,13 +448,16 @@ function holdRifle(rt: GlbRuntime, outer: THREE.Object3D, rifle: THREE.Object3D,
   // Aim where the player looks; sprinting swings it down across the chest.
   const pitch = p.pitch * (1 - low) - 0.5 * low;
   const kick = Math.max(0, 1 - p.sinceShot * 9) * 0.055;
+  // Through a reload (0..1) the rifle tips up and rolls over, in and out again.
+  const loading = rt.reload > 0 ? Math.min(1, rt.reload / RELOAD_S) : 0;
+  const tip = loading > 0 ? Math.sin(Math.PI * loading) : 0;
   const cosP = Math.cos(pitch);
   const sinP = Math.sin(pitch);
   const yaw = low * 0.75;
   const out = 0.27 - kick;
   // The character's right side is -x (it faces +z).
   rifle.position.set(chestAt.x - 0.15 + low * 0.1 + Math.sin(yaw) * cosP * out, chestAt.y - 0.13 - low * 0.08 + sinP * out, chestAt.z + 0.04 + Math.cos(yaw) * cosP * out);
-  RIFLE_EULER.set(-pitch - kick * 1.2, yaw, low * 0.25);
+  RIFLE_EULER.set(-pitch - kick * 1.2 - tip * 0.3, yaw + tip * 0.12, low * 0.25 + tip * 0.45);
   rifle.quaternion.setFromEuler(RIFLE_EULER);
   rifle.updateWorldMatrix(false, false);
   // Trigger hand on the grip, the other on the fore-end; elbows down and out.
@@ -338,18 +467,36 @@ function holdRifle(rt: GlbRuntime, outer: THREE.Object3D, rifle: THREE.Object3D,
   }
   if (armL) {
     elbowPole.set(0.5, -1, 0.1).transformDirection(outer.matrixWorld);
-    solveLimb(armL, handTarget.set(0.02, -0.04, 0.3).applyMatrix4(rifle.matrixWorld), elbowPole, rt.armed);
+    vFore.copy(HAND_FORE).applyMatrix4(rifle.matrixWorld);
+    if (loading > 0) {
+      // Off the fore-end, down to the magazine, away to the belt for a fresh one, back up, back on.
+      vMag.copy(HAND_MAG).applyMatrix4(rifle.matrixWorld);
+      const hips = rt.bones.hips;
+      if (hips) outer.localToWorld(outer.worldToLocal(vBelt.setFromMatrixPosition(hips.matrixWorld)).add(vE.set(0.2, 0.04, 0.1)));
+      else vBelt.copy(vMag);
+      if (loading < 0.16) handTarget.lerpVectors(vFore, vMag, smooth(loading / 0.16));
+      else if (loading < 0.44) handTarget.lerpVectors(vMag, vBelt, smooth((loading - 0.16) / 0.28));
+      else if (loading < 0.54) handTarget.copy(vBelt);
+      else if (loading < 0.84) handTarget.lerpVectors(vBelt, vMag, smooth((loading - 0.54) / 0.3));
+      else handTarget.lerpVectors(vMag, vFore, smooth((loading - 0.84) / 0.16));
+    } else handTarget.copy(vFore);
+    solveLimb(armL, handTarget, elbowPole, rt.armed);
   }
 }
 
 function playClip(rt: GlbRuntime, p: PoseInput) {
-  const role = roleFor(p);
-  const clip = resolveRole(role, rt.roles);
-  if (clip && clip !== rt.current) {
+  const role = roleFor(rt, p);
+  // The move the model really has for it (a model without combat clips walks where another jogs with a rifle).
+  const as = resolveAs(role, rt.roles);
+  const clip = as ? rt.roles[as]! : null;
+  // Also when the clip that should be playing has been stopped under it: in development React
+  // mounts every component twice, and the first mount's clean-up stops this body's clips after
+  // its first frame has already started one. Without this the body froze as modelled.
+  if (clip && (clip !== rt.current || !rt.actions[clip]?.isScheduled())) {
     const next = rt.actions[clip];
-    const prev = rt.current ? rt.actions[rt.current] : undefined;
+    const prev = rt.current && rt.current !== clip ? rt.actions[rt.current] : undefined;
     if (next) {
-      const once = role === "death" && !!rt.roles.death;
+      const once = as === "death" || as === "deathFront" || as === "reload";
       next.reset();
       next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
       next.clampWhenFinished = once;
@@ -358,13 +505,16 @@ function playClip(rt: GlbRuntime, p: PoseInput) {
       rt.current = clip;
     }
   }
-  // Match the walk cycle to how fast the character is actually moving, and
-  // run it backwards when they back up.
+  rt.playing = clip ? as : null;
   const cur = rt.current ? rt.actions[rt.current] : undefined;
-  if (!cur) return;
-  const back = p.forward < -0.3 ? -1 : 1;
-  if (role === "walk" || role === "rifleWalk" || role === "crouch") cur.timeScale = back * THREE.MathUtils.clamp(p.speed / 4.5, 0.6, 1.6);
-  else if (role === "run") cur.timeScale = back * THREE.MathUtils.clamp(p.speed / 8, 0.8, 1.3);
+  if (!cur || !as) return;
+  const own = PACE[as];
+  if (own) {
+    // Feet to the ground: the clip's own pace against the real one. A backpedal clip already goes
+    // backwards; any other clip is run in reverse for a body that is backing up.
+    const back = rt.backward && as !== "rifleBack" ? -1 : 1;
+    cur.timeScale = back * THREE.MathUtils.clamp(p.speed / own, SLOWEST, FASTEST);
+  } else if (as === "reload") cur.timeScale = cur.getClip().duration / RELOAD_S; // the clip, in the time a reload takes
   else cur.timeScale = 1;
 }
 
@@ -380,14 +530,35 @@ function stepGlb(rt: GlbRuntime, outer: THREE.Object3D, tilt: THREE.Object3D | n
   const step = rt.owed;
   rt.owed = 0;
 
+  // Each death falls its own way.
+  if (p.dead && !rt.wasDead) rt.fallFront = Math.random() < 0.5;
+  rt.wasDead = p.dead;
+  rt.reload = p.reloading && p.armed && !p.dead ? rt.reload + step : 0;
+
+  // Which way the body is going, against the way it faces: 0 ahead, a quarter turn to its left, half a turn back.
+  const going = p.speed > 0.5 && !p.dead && !p.seated;
+  let turn = 0;
+  if (going) {
+    const way = Math.atan2(p.strafe, p.forward);
+    rt.backward = Math.abs(way) > (rt.backward ? 1.4 : 1.9);
+    // Backing up, the legs face the other way round and the clip runs in reverse.
+    turn = rt.backward ? way - Math.sign(way) * Math.PI : way;
+    turn = THREE.MathUtils.clamp(turn, -1.35, 1.35);
+  } else rt.backward = false;
+  rt.twist = ease(rt.twist, turn, 10, step);
+
+  playClip(rt, p);
+
   rt.armed = ease(rt.armed, p.armed && !p.dead ? 1 : 0, 12, step);
-  rt.crouch = ease(rt.crouch, p.crouch && !p.dead && !rt.roles.crouch ? 1 : 0, 10, step);
+  // The squat is only for bodies whose clip is not already crouched.
+  rt.crouch = ease(rt.crouch, p.crouch && !p.dead && rt.playing !== "crouch" ? 1 : 0, 10, step);
   rt.fall = ease(rt.fall, p.dead && !rt.roles.death ? 1 : 0, 7, step);
   rt.lowReady = ease(rt.lowReady, p.speed > 6.5 && p.sinceShot > 0.5 ? 1 : 0, 9, step);
 
-  playClip(rt, p);
   // A body on the ground doesn't keep breathing through the idle clip.
   rt.mixer.update(rt.fall > 0.6 ? 0 : step);
+  fresh(rt);
+  if (Math.abs(rt.twist) > 0.01) turnLegs(rt, rt.twist);
 
   if (tilt) {
     tilt.rotation.x = -rt.fall * (Math.PI / 2) * 0.96;
@@ -401,10 +572,14 @@ function stepGlb(rt: GlbRuntime, outer: THREE.Object3D, tilt: THREE.Object3D | n
   // Aim: bend the upper spine with the camera pitch on top of the animation.
   if (chest && rt.armed > 0.01) chest.rotation.x -= p.pitch * 0.6 * rt.armed * (1 - rt.lowReady);
 
-  if (rt.armed < 0.01 && rt.crouch < 0.01) return;
+  if (rt.armed < 0.01 && rt.crouch < 0.01) {
+    settle(rt);
+    return;
+  }
   outer.updateWorldMatrix(true, true);
   if (rt.crouch > 0.01) crouchLegs(rt, outer, rt.crouch);
   if (rt.armed > 0.01 && rifle) holdRifle(rt, outer, rifle, p);
+  settle(rt);
 }
 
 /** One measurement per model file: every copy of a model is the same size. */
@@ -437,6 +612,50 @@ function posedBounds(url: string, scene: THREE.Object3D): THREE.Box3 {
   return box;
 }
 
+/** Everything one body needs to animate (outside the component: it reads and builds three.js objects). */
+function makeRuntime(model: THREE.Object3D, animations: THREE.AnimationClip[]): GlbRuntime {
+  const mixer = new THREE.AnimationMixer(model);
+  const actions: GlbRuntime["actions"] = {};
+  for (const clip of animations) actions[clip.name] = mixer.clipAction(clip);
+  const bones = findBones(model);
+  // The spine from the hips up to the chest, joint by joint (empty if the model is not built that way).
+  const spineChain: Bone[] = [];
+  for (let b: Bone | null = bones.chest; b && b !== bones.hips; b = b.parent) spineChain.unshift(b);
+  if (spineChain[0]?.parent !== bones.hips) spineChain.length = 0;
+  // How the model's own nodes above the skeleton are turned (they never move), and "up" as the hips see it.
+  const above = new THREE.Quaternion();
+  for (let o: THREE.Object3D | null = bones.hips?.parent ?? null; o; o = o === model ? null : o.parent) above.premultiply(o.quaternion);
+  const turned = new Set<Bone>(spineChain);
+  for (const b of [bones.hips, bones.spine, bones.chest]) if (b) turned.add(b);
+  return {
+    mixer,
+    actions,
+    roles: mapClips(animations.map((a) => a.name)),
+    bones,
+    spineChain,
+    above,
+    up: new THREE.Vector3(0, 1, 0).applyQuaternion(above.clone().invert()),
+    // "mine" starts as something no bone holds, so the first frame takes the clip's value as it is.
+    touched: [...turned].map((bone) => ({ bone, clean: bone.quaternion.clone(), mine: new THREE.Quaternion(2, 2, 2, 2) })),
+    hipsAt: { clean: bones.hips?.position.clone() ?? new THREE.Vector3(), mine: new THREE.Vector3(NaN, NaN, NaN) },
+    current: null,
+    playing: null,
+    armed: 0,
+    crouch: 0,
+    fall: 0,
+    lowReady: 0,
+    twist: 0,
+    backward: false,
+    fast: false,
+    reload: 0,
+    fallFront: false,
+    wasDead: false,
+    owed: 0,
+    // Spread the far-away updates over different frames.
+    frame: model.id % 6,
+  };
+}
+
 function GlbCharacter({ url, look, pose }: { url: string; look: CharacterLook; pose: () => PoseInput }) {
   // Meshopt-compressed models decode locally; no third-party decoder download.
   const gltf = useGLTF(url, false, true, leanTextures);
@@ -463,25 +682,7 @@ function GlbCharacter({ url, look, pose }: { url: string; look: CharacterLook; p
     return scene;
   }, [gltf.scene, url]);
 
-  const rt = useMemo<GlbRuntime>(() => {
-    const mixer = new THREE.AnimationMixer(model);
-    const actions: GlbRuntime["actions"] = {};
-    for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
-    return {
-      mixer,
-      actions,
-      roles: mapClips(gltf.animations.map((a) => a.name)),
-      bones: findBones(model),
-      current: null,
-      armed: 0,
-      crouch: 0,
-      fall: 0,
-      lowReady: 0,
-      owed: 0,
-      // Spread the far-away updates over different frames.
-      frame: model.id % 6,
-    };
-  }, [model, gltf.animations]);
+  const rt = useMemo(() => makeRuntime(model, gltf.animations), [model, gltf.animations]);
 
   useEffect(() => () => void rt.mixer.stopAllAction(), [rt]);
 

@@ -404,7 +404,15 @@ const MODEL_ARCHES: Partial<Record<string, Piece[][]>> = {
       { id: "cargo-box", size: 4.5, at: [4, 3.5], ry: 0.4 },
     ],
   ],
-  dome: [[{ id: "greenhouse", size: 12 }]],
+  // Their own models, each made from the type's NFT painting (Meshy, 2026-12-25): what the owner
+  // bought is what stands on the lot. Before, a dome was a greenhouse and an observatory code-built.
+  dome: [[{ id: "dome", size: 12 }]],
+  observatory: [[{ id: "observatory", size: 12 }]],
+  // Still the stand-in. The painting of a field is bare ground with a survey marker, and a model
+  // of exactly that is made (MATERIALS/meshy-api/field.glb). It is not used yet: every lot blocks
+  // walking and shots in an 11 m circle (buildingCover in shared, which the game server uses too),
+  // and around a thin marker that would be a wall nobody can see. It goes in together with a
+  // smaller circle for fields, which needs a game server release.
   field: [
     [
       { id: "greenhouse", size: 7, at: [-3, -2] },
@@ -463,14 +471,8 @@ const MODEL_ARCHES: Partial<Record<string, Piece[][]>> = {
       { id: "solar-panel-1", size: 5, at: [2.6, 3.5] },
     ],
   ],
-  yard: [
-    [
-      { id: "cargo-box", size: 5, at: [-3, -2] },
-      { id: "cargo-box", size: 5, at: [2.5, -2.5], ry: 0.2 },
-      { id: "cargo-box", size: 5, at: [3, 2.5], ry: Math.PI / 2 },
-      { id: "fuel-tank-4", size: 5, at: [-3.5, 3], ry: -0.3 },
-    ],
-  ],
+  // The container yard of the painting: a gantry crane over its stacks, on one platform.
+  yard: [[{ id: "yard", size: 12 }]],
 };
 
 function pick<T>(list: T[], key: string): T {

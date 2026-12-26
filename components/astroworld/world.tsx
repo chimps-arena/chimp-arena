@@ -8,13 +8,13 @@
 import type { Cover } from "@chimp-arena/shared";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Environment, Lightformer, Stars } from "@react-three/drei";
+import { Environment, Lightformer, Stars, useTexture } from "@react-three/drei";
 import { Html } from "./drei-html";
 import * as THREE from "three";
 import { DISTRICTS, groundHeight, ROAD_ANGLES, SAFE_RADIUS, WORLD_RADIUS, LOT_SPACING } from "@chimp-arena/shared";
 import { preloadCoreItems, ResourceExchange } from "./items";
 import { AstrocorpPlaza, AstrocorpTower, HQ_PLAZA_COVERS } from "./astrocorp-plaza";
-import { LunarGround } from "./lunar-ground";
+import { LunarGround, REGOLITH_BUMP, REGOLITH_GAIN, scannedSurroundings, tileUVs, useRegolith } from "./lunar-ground";
 import { ModelErrorBoundary } from "./model-error-boundary";
 
 /** Solid things the local player can't walk through: [x, z, radius]. */
@@ -69,15 +69,43 @@ function terrainGeometry(): THREE.BufferGeometry {
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return geo;
+  // For the scanned surface (High graphics): one copy of it every TERRAIN_TILE_M metres.
+  return tileUVs(geo, TERRAIN_SIZE, TERRAIN_TILE_M);
 }
 
-function Terrain() {
-  const geo = useMemo(() => terrainGeometry(), []);
+/** Metres one copy of the scanned surface covers out in the wilds: seen from further off than the Core's, so laid larger. */
+const TERRAIN_TILE_M = 8;
+const TERRAIN_SCANNED = new THREE.Color("#ffffff").multiplyScalar(REGOLITH_GAIN);
+
+/** The hills in their district colours, as on Low graphics, phones, and while the scan downloads. */
+function PlainTerrain({ geo }: { geo: THREE.BufferGeometry }) {
   return (
     <mesh geometry={geo}>
       <meshStandardMaterial vertexColors roughness={0.95} metalness={0.05} flatShading />
     </mesh>
+  );
+}
+
+/** The same hills with the scanned moon surface laid over their colours (lunar-ground.tsx). */
+function ScannedTerrain({ geo }: { geo: THREE.BufferGeometry }) {
+  const [shade, bumps] = useRegolith();
+  return (
+    <mesh geometry={geo}>
+      <meshStandardMaterial vertexColors map={shade} normalMap={bumps} normalScale={REGOLITH_BUMP} color={TERRAIN_SCANNED} roughness={0.95} metalness={0.05} flatShading />
+    </mesh>
+  );
+}
+
+function Terrain() {
+  const geo = useMemo(() => terrainGeometry(), []);
+  const plain = <PlainTerrain geo={geo} />;
+  if (!scannedSurroundings()) return plain;
+  return (
+    <ModelErrorBoundary fallback={plain} what="ground pictures">
+      <Suspense fallback={plain}>
+        <ScannedTerrain geo={geo} />
+      </Suspense>
+    </ModelErrorBoundary>
   );
 }
 
@@ -259,7 +287,14 @@ function Rocks() {
   );
 }
 
-/** Big inverted sphere: deep violet overhead, glowing horizon. */
+/** What the sky's star map is before the real one arrives, and for good on Low graphics: nothing. */
+const NO_STARS = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+NO_STARS.needsUpdate = true;
+
+/**
+ * Big inverted sphere: deep violet overhead, glowing horizon. On High graphics the real Milky
+ * Way is added over it (MilkyWay below), fading out toward the horizon's glow.
+ */
 const skyMaterial = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
@@ -268,13 +303,55 @@ const skyMaterial = new THREE.ShaderMaterial({
     top: { value: new THREE.Color("#0b0820") },
     mid: { value: new THREE.Color("#2b1d5c") },
     horizon: { value: new THREE.Color("#7a4fb0") },
+    stars: { value: NO_STARS as THREE.Texture },
+    starGain: { value: 0 },
+    // Turns the map so the bright heart of the galaxy stands well up in the sky, not under the ground.
+    starTurn: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.95, 0.6, 0.35))) },
   },
   vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
   fragmentShader:
-    "uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; varying vec3 vDir;" +
-    "void main(){ float h = vDir.y; vec3 c = mix(horizon, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h));" +
-    "c = mix(c, horizon * 0.6, smoothstep(0.0, -0.2, h)); gl_FragColor = vec4(c, 1.0); }",
+    "uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform sampler2D stars; uniform float starGain; uniform mat3 starTurn; varying vec3 vDir;" +
+    "void main(){ vec3 n = normalize(vDir); float h = n.y; vec3 c = mix(horizon, mid, smoothstep(0.0, 0.18, h)); c = mix(c, top, smoothstep(0.18, 0.7, h));" +
+    "c = mix(c, horizon * 0.6, smoothstep(0.0, -0.2, h));" +
+    // The whole sky is one picture, left to right once round, top to bottom from pole to pole.
+    "vec3 d = starTurn * n; vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);" +
+    "c += texture2D(stars, uv).rgb * starGain * smoothstep(0.02, 0.32, h);" +
+    "gl_FragColor = vec4(c, 1.0); }",
 });
+
+/**
+ * NASA's map of the whole night sky ("Deep Star Maps 2020", NASA/Goddard Space Flight Center
+ * Scientific Visualization Studio; made into the game's picture by scripts/make-sky-texture.mjs).
+ * High graphics only: 54 KB to download, 8 MB on the graphics chip.
+ */
+const MILKY_WAY = "/astroworld/sky/milky-way.webp";
+const MILKY_WAY_GAIN = 1.5;
+
+function prepareStarMap(loaded: THREE.Texture | THREE.Texture[]) {
+  const map = Array.isArray(loaded) ? loaded[0] : loaded;
+  map.colorSpace = THREE.SRGBColorSpace;
+  // Round the sky once: the left edge meets the right. No smaller copies: where the two edges
+  // meet the picture would otherwise pick its smallest copy and draw a line up the sky.
+  map.wrapS = THREE.RepeatWrapping;
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+}
+
+/** Hands the star map to the sky while it is mounted. Draws nothing itself. */
+function MilkyWay() {
+  const map = useTexture(MILKY_WAY, prepareStarMap);
+  useEffect(() => {
+    const u = skyMaterial.uniforms;
+    u.stars.value = map;
+    u.starGain.value = MILKY_WAY_GAIN;
+    return () => {
+      u.stars.value = NO_STARS;
+      u.starGain.value = 0;
+    };
+  }, [map]);
+  return null;
+}
 
 /**
  * Lights + a generated reflection environment. Metal and glass only look like
@@ -317,6 +394,13 @@ function Sky() {
       <mesh material={skyMaterial} renderOrder={-10}>
         <sphereGeometry args={[2000, 32, 16]} />
       </mesh>
+      {scannedSurroundings() && (
+        <ModelErrorBoundary fallback={null} what="star map">
+          <Suspense fallback={null}>
+            <MilkyWay />
+          </Suspense>
+        </ModelErrorBoundary>
+      )}
       <Stars radius={1500} depth={200} count={5000} factor={6} fade speed={0.4} />
       <group position={[-260, 140, -420]} rotation={[0.3, 0, 0.35]}>
         <mesh>

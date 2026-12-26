@@ -31,6 +31,8 @@ let watching = false;
 /** Files asked for and files finished since the last loading screen went up (see loadCount). */
 let asked = 0;
 let finished = 0;
+/** Files that failed to download or unpack, until someone tries them again (see takeFailed). */
+const failedFiles = new Set<string>();
 
 function watch() {
   if (watching) return;
@@ -38,6 +40,11 @@ function watch() {
   const m = THREE.DefaultLoadingManager;
   const start = m.itemStart;
   const end = m.itemEnd;
+  const error = m.itemError;
+  m.itemError = (url: string) => {
+    failedFiles.add(url);
+    error(url);
+  };
   m.itemStart = (url: string) => {
     files++;
     asked++;
@@ -56,6 +63,18 @@ export function resetLoadCount() {
   watch();
   asked = files;
   finished = 0;
+}
+
+/**
+ * The files that have failed since this was last asked, handed over once: whoever takes them
+ * is about to load them again (model-error-boundary.tsx). A download cut short on a poor
+ * connection arrives as a file that will not unpack ("Invalid typed array length"), and
+ * nothing else ever asks for it a second time.
+ */
+export function takeFailed(): string[] {
+  const all = [...failedFiles];
+  failedFiles.clear();
+  return all;
 }
 
 /** How far the loading behind the current screen is, in files (a model's pictures each count as one). */

@@ -27,6 +27,8 @@ export interface PoseInput {
   speed: number;
   /** Signed forward/back component of the speed (strafing gives ~0). */
   forward: number;
+  /** Signed sideways component of the speed: positive to the character's own left. */
+  strafe: number;
   /** Feet height above ground. */
   y: number;
   crouch: boolean;
@@ -38,11 +40,14 @@ export interface PoseInput {
   dead: boolean;
   /** Seconds since the last shot - drives recoil kick. */
   sinceShot: number;
+  /** Changing magazines. Only a player's own game knows this (the server keeps it to itself), so other players' bodies never show it. */
+  reloading: boolean;
 }
 
 export const idlePose = (): PoseInput => ({
   speed: 0,
   forward: 0,
+  strafe: 0,
   y: 0,
   crouch: false,
   armed: false,
@@ -50,6 +55,7 @@ export const idlePose = (): PoseInput => ({
   seated: false,
   dead: false,
   sinceShot: 10,
+  reloading: false,
 });
 
 /* -------------------------- shared geometry -------------------------- */
