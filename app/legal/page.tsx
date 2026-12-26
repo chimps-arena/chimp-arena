@@ -11,8 +11,9 @@ export const metadata: Metadata = {
 /**
  * Astrochimpz LLC's legal terms, as supplied by the founders (document
  * dated December 6, 2026; devlog #37). The wording is theirs and is kept
- * as written, with two marked additions (in 3.4: the referral cookie, and
- * what the Astroworld beta keeps and sends about a visit) -
+ * as written, with three marked additions (in 3.4: the referral cookie,
+ * what the Astroworld beta keeps and sends about a visit, and the daily
+ * visitor count) -
  * change it only from a new founder-supplied document, and update
  * LEGAL_UPDATED with it. The NFT Mint & License Terms are a
  * separate document at /legal/mint-license.
@@ -201,6 +202,11 @@ export default function LegalPage() {
           address, your account name, or anything you typed. Feedback you choose to send from inside the game is
           kept with what you wrote, where you were in the game, your device type and browser, your account if you
           are signed in, and any contact detail you choose to add.
+        </P>
+        {/* Not in the founders' text: added 2026-12-26, awaiting attorney review, so the policy names how the site counts its visitors. */}
+        <P>
+          We count how many visitors the site has each day without cookies and without storing IP addresses: all
+          that is kept is a one-way code, worked out from your IP address and browser type, that changes every day.
         </P>
         <SubHeading>3.5 Your Rights</SubHeading>
         <P>

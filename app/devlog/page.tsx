@@ -268,6 +268,9 @@ export default async function DevlogPage({
           <Link href="/devlog/feedback" className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">
             Beta feedback{fresh ? ` · ${fresh.people + fresh.auto} in 24 h` : ""}
           </Link>
+          <Link href="/devlog/analytics" className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">
+            Analytics
+          </Link>
           <form action={lockDevlog}>
             <button className="hud-btn hud-btn-ghost !py-2 !text-[0.7rem]">Lock</button>
           </form>

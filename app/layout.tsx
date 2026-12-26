@@ -8,6 +8,7 @@ import { AppScene } from "@/components/app-scene";
 import { NavBar } from "@/components/nav-bar";
 import { RefCapture } from "@/components/growth/ref-capture";
 import { WelcomeBack } from "@/components/growth/welcome-back";
+import { VisitCounter } from "@/components/growth/visit-counter";
 import { CopyContractAddress, SocialLinks } from "@/components/social-links";
 import { BUY_CHIMP_URL, CHART_URL, SIMILAR_GAMES, SOLSCAN_TOKEN_URL } from "@/lib/links";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
@@ -101,6 +102,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <AppScene />
         <RefCapture />
+        <VisitCounter />
         <SessionProvider>
           <TxTrackerProvider>
             <WalletSessionGuard />
