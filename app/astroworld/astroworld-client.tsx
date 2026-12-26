@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { preconnect } from "react-dom";
-import { markStage } from "@/components/astroworld/load-report";
+import { beginVisit } from "@/components/astroworld/load-report";
 import { SERVER_URL } from "@/components/astroworld/server-url";
 import { SlowNote } from "@/components/astroworld/slow-note";
 import { useSession } from "@/components/session-provider";
@@ -32,7 +32,9 @@ export function AstroworldClient() {
   const { me, loading } = useSession();
   // The visit's note starts here, before the game itself has downloaded: a phone that gives up
   // during that download is then on record too.
-  useEffect(() => markStage("open"), []);
+  // (Not markStage("open"): when the player comes back from another page of the site the game
+  // is already downloaded, so it mounts in the same pass and its own "door" would be overwritten.)
+  useEffect(() => beginVisit(), []);
   // Two head starts, taken while the session is still being checked: the game's own code starts
   // downloading now (not after the session answers), and the browser opens its connection to the
   // game server, so joining a match later does not begin with a handshake.

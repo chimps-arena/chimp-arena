@@ -22,6 +22,16 @@
  * Errors the page does see (a script error, the graphics context being taken
  * away) are reported the same way, a few per visit at most.
  *
+ * Two things that are NOT the game failing, and are kept out (both were being
+ * reported until 2026-12-26, and the first put players on the lightest
+ * graphics for a week):
+ *  - the player leaving the game for another page of the site. The game is
+ *    closed on purpose then, which releases the graphics; and whatever happens
+ *    to the tab afterwards happens to the site, not to the game (leaveGame);
+ *  - the graphics being taken while the page is in the background, which
+ *    phones do to any tab the player is not looking at. It is reported, marked
+ *    as such, and does not count against the device.
+ *
  * Nothing typed by the player and nothing about their account is in the note.
  */
 
@@ -44,10 +54,31 @@ interface Visit {
   /** Ran on the lightest settings. */
   safe: boolean;
   tier: string;
+  /** The player went to another page of the site: the note is closed until they come back to the game. */
+  left?: boolean;
+  /** What the graphics card held at the last sign of life. */
+  gfx?: GraphicsStats;
+}
+
+/** What the game has asked the graphics card to hold, as the 3D library counts it. */
+export interface GraphicsStats {
+  /** Shapes (geometries). */
+  geo: number;
+  /** Pictures (textures). */
+  tex: number;
+  /** Shader programs. */
+  prog: number;
+  /** Draw calls and triangles in the last frame. */
+  calls: number;
+  tris: number;
+  /** Script memory in MB, where the browser tells (Chrome and its relatives only). */
+  heapMB?: number;
 }
 
 const KEY = "astroworld:visit:v1";
-const SAFE_KEY = "astroworld:safe-until";
+// v2: a flag set before 2026-12-26 is ignored. Until then, leaving the game by its own link and
+// closing the site later was counted as the game closing by itself, and set this for a week.
+const SAFE_KEY = "astroworld:safe-until:v2";
 const SAFE_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 /** A note older than this says nothing about today. */
 const FRESH_MS = 6 * 60 * 60 * 1000;
@@ -59,6 +90,23 @@ let previous: Visit | null = null;
 let started = false;
 let reports = 0;
 const told = new Set<string>();
+let statsSource: (() => GraphicsStats | null) | null = null;
+
+/** The scene says how to count what it holds (hub-scene.tsx, when the canvas is made). */
+export function setGraphicsStats(source: (() => GraphicsStats | null) | null) {
+  statsSource = source;
+}
+
+function readStats(): GraphicsStats | undefined {
+  try {
+    const g = statsSource?.();
+    if (!g) return undefined;
+    const heap = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize;
+    return typeof heap === "number" ? { ...g, heapMB: Math.round(heap / 1048576) } : g;
+  } catch {
+    return undefined;
+  }
+}
 
 function read<T>(key: string): T | null {
   try {
@@ -122,6 +170,10 @@ function send(kind: Kind, about: Visit, detail?: string) {
     safe: about.safe,
     tier: about.tier,
     detail: detail?.slice(0, 300),
+    // What the graphics card held: as it is now for a problem seen happening, as last noted for a page that closed.
+    gfx: (kind === "closed" ? undefined : readStats()) ?? about.gfx,
+    // Only a problem seen happening knows whether the player was looking at the page.
+    hidden: kind === "closed" ? undefined : document.hidden,
     device: device(),
   });
   try {
@@ -137,7 +189,7 @@ function start() {
   started = true;
   const before = read<Visit>(KEY);
   const now = Date.now();
-  if (before && !before.ended && !before.away && now - before.seen < FRESH_MS) {
+  if (before && !before.ended && !before.away && !before.left && now - before.seen < FRESH_MS) {
     previous = before;
     try {
       localStorage.setItem(SAFE_KEY, String(now + SAFE_FOR_MS));
@@ -151,8 +203,10 @@ function start() {
   if (previous) setTimeout(() => previous && send("closed", previous), 3_000);
 
   setInterval(() => {
-    if (!visit || document.hidden) return;
+    // Not while the player is on another page of the site: "last seen" means last seen in the game.
+    if (!visit || document.hidden || visit.left) return;
     visit.seen = Date.now();
+    visit.gfx = readStats() ?? visit.gfx;
     save();
   }, BEAT_MS);
   document.addEventListener("visibilitychange", () => {
@@ -201,13 +255,41 @@ export function rememberSafe() {
   }
 }
 
-/** How far this visit has got. */
-export function markStage(stage: Stage, settings?: { tier: string; safe: boolean }) {
+/** The page with the game on it has opened: the visit's note begins, at "open". */
+export function beginVisit() {
+  start();
+}
+
+/** The graphics settings this visit runs on. They can change mid-visit: Auto steps down when frames are slow. */
+export function noteSettings(settings: { tier: string; safe: boolean }) {
   start();
   if (!visit) return;
-  if (settings) {
-    visit.tier = settings.tier;
-    visit.safe = settings.safe;
+  visit.tier = settings.tier;
+  visit.safe = settings.safe;
+  save();
+}
+
+/**
+ * The player left the game for another page of the site (the tab stays open). The note is closed:
+ * a tab that is closed or dropped later, while they read the leaderboard, is not the game closing.
+ */
+export function leaveGame() {
+  if (!visit) return;
+  visit.left = true;
+  visit.seen = Date.now();
+  save();
+}
+
+/** How far this visit has got. */
+export function markStage(stage: Stage) {
+  start();
+  if (!visit) return;
+  // Back in the game from another page of the site: a new stay, counted from now.
+  if (visit.left) {
+    visit.left = false;
+    visit.at = visit.stageAt = visit.seen = Date.now();
+    visit.stage = "open";
+    visit.gfx = undefined;
   }
   if (visit.stage === stage) return;
   visit.stage = stage;
@@ -224,7 +306,8 @@ export function noteModel() {
 /** Something went wrong that the page could see. */
 export function noteProblem(kind: "error" | "graphics-lost", detail: string) {
   start();
-  if (!visit) return;
+  // On another page of the site, a script error is that page's, not the game's.
+  if (!visit || visit.left) return;
   visit.seen = Date.now();
   send(kind, visit, detail);
 }
