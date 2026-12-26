@@ -1,5 +1,61 @@
 [
  {
+  "hash": "89a54e4",
+  "date": "2026-12-26",
+  "kind": "New",
+  "area": "devlog",
+  "text": "The team's analytics page, and a visitor count with no cookies"
+ },
+ {
+  "hash": "da1c4f7",
+  "date": "2026-12-26",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "One unexplained close costs a day of light graphics, not a week; a tab the browser set aside is not a crash"
+ },
+ {
+  "hash": "6d3af15",
+  "date": "2026-12-26",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Quarries, the scrapheap, labs and fields get their own buildings; every foundry, loft and club wears its model"
+ },
+ {
+  "hash": "a38b0e2",
+  "date": "2026-12-26",
+  "kind": "Faster",
+  "area": "astroworld",
+  "text": "Phone characters leave out the two clips the game never plays"
+ },
+ {
+  "hash": "d8cfe2f",
+  "date": "2026-12-26",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Leaving the game is no longer reported as the graphics failing"
+ },
+ {
+  "hash": "5fcae84",
+  "date": "2026-12-25",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Domes, observatories and yards get their own buildings; real moon ground and Milky Way on High"
+ },
+ {
+  "hash": "a417db9",
+  "date": "2026-12-25",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "All 45 characters have their own combat moves"
+ },
+ {
+  "hash": "4bda3c2",
+  "date": "2026-12-25",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "A model or picture whose download was cut short is fetched again"
+ },
+ {
   "hash": "9822d63",
   "date": "2026-12-25",
   "kind": "New",
@@ -19,6 +75,13 @@
   "kind": "New",
   "area": "Homepage",
   "text": "The hero shows the characters' NFT art, and it is sharp on every screen"
+ },
+ {
+  "hash": "448740d",
+  "date": "2026-12-25",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Real combat moves and animated pets (Meshy pilot), feet that grip, legs that follow"
  },
  {
   "hash": "1fe54c8",
