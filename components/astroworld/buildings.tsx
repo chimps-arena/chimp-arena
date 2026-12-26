@@ -397,30 +397,25 @@ const MODEL_ARCHES: Partial<Record<string, Piece[][]>> = {
   hangar: [[{ id: "hangar", size: 13 }]],
   armory: [[{ id: "armory", size: 12 }], [{ id: "rock-armory-front", size: 12 }]],
   mining_claim: [[{ id: "automated-drilling", size: 12 }]],
-  // Reuses until the art team delivers models of their own (approved 2026-11-22).
-  quarry: [
-    [
-      { id: "automated-drilling", size: 10, at: [-1.5, -1] },
-      { id: "cargo-box", size: 4.5, at: [4, 3.5], ry: 0.4 },
-    ],
-  ],
+  // Quarries, the scrapheap and the labs have no NFT painting. Their models are made with Meshy
+  // from the written briefs in docs/meshy-prompts.md (scripts/meshy-build.mjs <type>), 2026-12-26.
+  // Before, a quarry and the scrapheap were a drill and some crates, and a lab was built in code.
+  quarry: [[{ id: "quarry", size: 12 }]],
+  lab: [[{ id: "lab", size: 11 }]],
   // Their own models, each made from the type's NFT painting (Meshy, 2026-12-25): what the owner
   // bought is what stands on the lot. Before, a dome was a greenhouse and an observatory code-built.
   dome: [[{ id: "dome", size: 12 }]],
   observatory: [[{ id: "observatory", size: 12 }]],
-  // Still the stand-in. The painting of a field is bare ground with a survey marker, and a model
-  // of exactly that is made (MATERIALS/meshy-api/field.glb). It is not used yet: every lot blocks
-  // walking and shots in an 11 m circle (buildingCover in shared, which the game server uses too),
-  // and around a thin marker that would be a wall nobody can see. It goes in together with a
-  // smaller circle for fields, which needs a game server release.
-  field: [
-    [
-      { id: "greenhouse", size: 7, at: [-3, -2] },
-      { id: "greenhouse", size: 7, at: [3.5, 2] },
-      { id: "fuel-tank-2", fit: "height", size: 4.5, at: [4, -3.5] },
-    ],
-  ],
+  // A field is what its painting shows: bare ground, staked out, with one survey mast. Only the
+  // mast blocks walking and shots (COVER_RADIUS in shared/src/world-layout.ts), so the rest of the
+  // lot is open ground to cross. Until 2026-12-26 a field was two greenhouses and a fuel tank.
+  field: [[{ id: "field", size: 7 }]],
   vault: [[{ id: "vault", size: 12 }]],
+  // The second loft and the first Founders Club wear the model made from their type's painting.
+  // Their Core siblings (Loft L09, Founders Club II) are hero builds around the same two models,
+  // with signs, lights and people of their own; these are the building alone.
+  loft: [[{ id: "loft-l09", size: 12 }]],
+  club: [[{ id: "founders-club", size: 12 }]],
   box: [
     [
       { id: "cargo-box", size: 6, at: [-2.2, 0] },
@@ -428,14 +423,7 @@ const MODEL_ARCHES: Partial<Record<string, Piece[][]>> = {
       { id: "cargo-box", size: 6, at: [0, 0.2], ry: 0.05, y: 2.8 },
     ],
   ],
-  scrapheap: [
-    [
-      { id: "automated-drilling", size: 7, at: [-2.5, -1.5], ry: 0.6 },
-      { id: "cargo-box", size: 4.5, at: [3, -2.5], ry: 1.1 },
-      { id: "fuel-tank-4", size: 4.5, at: [2.5, 2.5], ry: -0.7 },
-      { id: "cargo-box", size: 4, at: [-3, 3], ry: 2.3 },
-    ],
-  ],
+  scrapheap: [[{ id: "scrapheap", size: 12 }]],
   station: [[{ id: "outpost", size: 11 }]],
   bunker: [[{ id: "bunker", size: 11 }]],
   outpost: [[{ id: "outpost", size: 11 }]],
@@ -494,12 +482,13 @@ const HERO_BUILDINGS: Partial<Record<string, () => ReactNode>> = {
   "core-marketing-station": () => <MarketingStation />, // Marketing Station, the Chimp Arena broadcast station
 };
 
-// Exterior pilot for The Foundry in The Belt. The other Foundry lots keep their code archetype.
-const FOUNDRY_PILOT: Piece[] = [{ id: "foundry", size: 12, at: [0, 0.1] }];
+// Every foundry: the model made from the foundry's NFT painting, with its molten pour.
+// (A pilot on The Foundry in The Belt from 2026-11-24; on all four lots since 2026-12-26.)
+const FOUNDRY: Piece[] = [{ id: "foundry", size: 12, at: [0, 0.1] }];
 
 /** Which team models (if any) draw this property. */
 export function modelPiecesFor(type: string, id: string): Piece[] | null {
-  if (type === "foundry" && id === "belt-fb") return FOUNDRY_PILOT;
+  if (type === "foundry") return FOUNDRY;
   const variants = MODEL_ARCHES[type];
   return variants ? pick(variants, id) : null;
 }
