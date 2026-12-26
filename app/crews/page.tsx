@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session-provider";
 import { CrewMark } from "@/components/glyphs";
+import { CrewRace } from "@/components/crew-race";
 import { Reveal } from "@/components/reveal";
 import { Lamp, PageHeader, Readout, tint } from "@/components/hud";
 import { CREWS } from "@/lib/game/config";
@@ -83,6 +84,8 @@ export default function CrewsPage() {
           {error}
         </div>
       )}
+
+      <CrewRace mySlug={current} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         {CREWS.map((c, i) => {
