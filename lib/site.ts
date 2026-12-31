@@ -25,7 +25,7 @@ export const SHARE_PICTURE = {
  * page's source. Empty means analytics is off and no Google script loads.
  * NEXT_PUBLIC_GA_ID on Vercel, when set, wins over the value written here.
  */
-const GA_ID_IN_CODE = "";
+const GA_ID_IN_CODE = "G-QXY3DDK8HG";
 export const GA_MEASUREMENT_ID = (process.env.NEXT_PUBLIC_GA_ID || GA_ID_IN_CODE).trim();
 
 /**
