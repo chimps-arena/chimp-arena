@@ -1,15 +1,13 @@
 {
   "chimp-1of1-cleopatra": {
-    "model": "/models/characters/chimp-1of1-cleopatra.glb",
-    "lite": "/models/characters/lite/chimp-1of1-cleopatra.glb"
+    "model": "/models/characters/chimp-1of1-cleopatra.glb"
   },
   "chimp-1of1-dex": {
     "model": "/models/characters/chimp-1of1-dex.glb",
     "lite": "/models/characters/lite/chimp-1of1-dex.glb"
   },
   "chimp-1of1-kill-boy-tommy": {
-    "model": "/models/characters/chimp-1of1-kill-boy-tommy.glb",
-    "lite": "/models/characters/lite/chimp-1of1-kill-boy-tommy.glb"
+    "model": "/models/characters/chimp-1of1-kill-boy-tommy.glb"
   },
   "chimp-1of1-lex": {
     "model": "/models/characters/chimp-1of1-lex.glb",
@@ -24,8 +22,7 @@
     "lite": "/models/characters/lite/rare-apex-rex.glb"
   },
   "rare-aria": {
-    "model": "/models/characters/rare-aria.glb",
-    "lite": "/models/characters/lite/rare-aria.glb"
+    "model": "/models/characters/rare-aria.glb"
   },
   "rare-ash-cold": {
     "model": "/models/characters/rare-ash-cold.glb",
@@ -48,8 +45,7 @@
     "lite": "/models/characters/lite/rare-caesar.glb"
   },
   "rare-deezy-chimp": {
-    "model": "/models/characters/rare-deezy-chimp.glb",
-    "lite": "/models/characters/lite/rare-deezy-chimp.glb"
+    "model": "/models/characters/rare-deezy-chimp.glb"
   },
   "rare-ella": {
     "model": "/models/characters/rare-ella.glb",
@@ -88,8 +84,7 @@
     "lite": "/models/characters/lite/rare-major-mike.glb"
   },
   "rare-rambo": {
-    "model": "/models/characters/rare-rambo.glb",
-    "lite": "/models/characters/lite/rare-rambo.glb"
+    "model": "/models/characters/rare-rambo.glb"
   },
   "rare-senex": {
     "model": "/models/characters/rare-senex.glb",
@@ -104,8 +99,7 @@
     "lite": "/models/characters/lite/rare-victoria.glb"
   },
   "std-alena-the-wrench": {
-    "model": "/models/characters/std-alena-the-wrench.glb",
-    "lite": "/models/characters/lite/std-alena-the-wrench.glb"
+    "model": "/models/characters/std-alena-the-wrench.glb"
   },
   "std-alisa": {
     "model": "/models/characters/std-alisa.glb",

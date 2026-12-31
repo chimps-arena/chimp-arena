@@ -329,7 +329,10 @@ for (const id of ids) {
 const list = {};
 for (const [id, entry] of Object.entries(index)) {
   if (!existsSync(`${OUT}/${id}.webp`)) continue;
-  list[id] = { model: `/models/characters/${entry.file}`, ...(entry.lite ? { lite: `/models/characters/${entry.lite}` } : {}) };
+  // A remake carries all its detail in its picture, and the phone copy's 512 px picture blurs it in the
+  // spotlight: a remake is listed without one, so phones show its game file there (about 1.2 MB, one at a time).
+  const phoneCopy = entry.lite && !remade(entry.file);
+  list[id] = { model: `/models/characters/${entry.file}`, ...(phoneCopy ? { lite: `/models/characters/${entry.lite}` } : {}) };
 }
 writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
 console.log(`${ids.length} pictures, ${(bytes / 1024 / ids.length).toFixed(0)} KB each on average; ${Object.keys(list).length} listed in ${LIST}`);

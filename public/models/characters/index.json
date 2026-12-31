@@ -3,11 +3,9 @@
     "file": "chimp-1of1-cleopatra.glb",
     "lite": "lite/chimp-1of1-cleopatra.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -16,7 +14,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "chimp-1of1-dex": {
@@ -43,11 +43,9 @@
     "file": "chimp-1of1-kill-boy-tommy.glb",
     "lite": "lite/chimp-1of1-kill-boy-tommy.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -56,7 +54,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "chimp-1of1-lex": {
@@ -123,11 +123,9 @@
     "file": "rare-aria.glb",
     "lite": "lite/rare-aria.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -136,7 +134,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-ash-cold": {
@@ -443,20 +443,20 @@
     "file": "rare-rambo.glb",
     "lite": "lite/rare-rambo.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
-      "Rifle_Back",
+      "Rifle_Idle",
+      "Rifle_Jog",
       "Rifle_Run",
+      "Rifle_Back",
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Rifle_Idle",
-      "Rifle_Jog",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-senex": {
@@ -523,11 +523,9 @@
     "file": "std-alena-the-wrench.glb",
     "lite": "lite/std-alena-the-wrench.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -536,7 +534,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-alisa": {

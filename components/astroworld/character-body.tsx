@@ -23,6 +23,25 @@ import { ChimpRig, HeldRifle, type PoseInput } from "./chimp-rig";
 const MODEL_DIR = "/models/characters/";
 /** Every model is scaled to this height so artists' unit choices don't matter. */
 const TARGET_HEIGHT = 1.9;
+
+/**
+ * A character remade from the art team's reference picture carries that picture's own light and
+ * shade in its colours (scripts/meshy-character-art.mjs marks its material "painted"). Lit by the
+ * scene alone it comes out darker and duller than the art wherever the scene is dim, which in the
+ * Arena is most of the time. So it shows this share of its own colours whatever the light, and
+ * takes the rest from the scene: it still darkens in shadow and picks up the lamps' colours.
+ * The site's roster shows such a model wholly in its own colours (components/home/chimp-stage.tsx).
+ */
+const OWN_LIGHT = 0.45;
+function ownLight(material: THREE.Material | THREE.Material[]) {
+  for (const m of [material].flat() as THREE.MeshStandardMaterial[]) {
+    if (!m.userData.painted || !m.map || m.emissiveMap) continue;
+    m.emissiveMap = m.map;
+    m.emissive.setScalar(OWN_LIGHT);
+    m.color.setScalar(1 - OWN_LIGHT);
+    m.needsUpdate = true;
+  }
+}
 const FADE = 0.2;
 
 export type ModelIndex = Record<string, { file: string; lite?: string }>;
@@ -677,7 +696,10 @@ function GlbCharacter({ url, look, pose }: { url: string; look: CharacterLook; p
     const c = box.getCenter(new THREE.Vector3());
     scene.position.set(-c.x * s, -box.min.y * s, -c.z * s);
     scene.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; // skinned bounds lag behind animation
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.frustumCulled = false; // skinned bounds lag behind animation
+      ownLight(mesh.material);
     });
     return scene;
   }, [gltf.scene, url]);
