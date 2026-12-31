@@ -1,5 +1,12 @@
 [
  {
+  "hash": "8efafed",
+  "date": "2026-12-31",
+  "kind": "New",
+  "area": "analytics",
+  "text": "Switch Google Analytics on with the site's measurement ID"
+ },
+ {
   "hash": "c278bf8",
   "date": "2026-12-31",
   "kind": "New",
