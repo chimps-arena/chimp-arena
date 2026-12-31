@@ -107,6 +107,7 @@ import { AIM_ASSIST, nearestToCrosshair, type AssistTarget } from "./aim-assist"
 import { emptyTouchInput, TouchControls, useFullscreen, usePhoneScreen, type TouchInput } from "./touch-controls";
 import { DoorCam, FrontDoor } from "./front-door";
 import { ArenaRadar, ControlsCard, KillToast } from "./match-feel";
+import { HitFeedback, hitFeedback, landedOnHead } from "./hit-feedback";
 import { matchEnded, openCareer } from "./career";
 import { FeedbackButton, FeedbackForm } from "./feedback";
 
@@ -1155,6 +1156,7 @@ function useHubRoom(name: string | undefined, loggedIn: boolean, initialSkin: st
           if (k.killer === joined.sessionId) {
             sfx.kill();
             stores.killAt.set(Date.now());
+            hitFeedback.kill(k.headshot, venue.where === "arena");
             const me = playerPosition();
             const sponsor = storyStore.get().sponsor;
             if (sponsor && inArena(me.x, me.z)) adjustRep(sponsor, 2);
@@ -1169,6 +1171,7 @@ function useHubRoom(name: string | undefined, loggedIn: boolean, initialSkin: st
               stores.hit.set(Date.now());
               fx.emit({ kind: "impact", at: shot.end, color: HIT_SPARK, from: shot.o });
               sfx.hit();
+              hitFeedback.hit(landedOnHead(shot.end, (joined.state as Partial<HubState>).players?.get(shot.hit)));
             }
             return;
           }
@@ -1782,8 +1785,6 @@ function LiveHud({
   // A phone has less room: the last three there, five on a monitor.
   const recentKills = kills.filter((k) => now - k.at < 6000).slice(touch ? -3 : -5);
   const killer = !snap.alive ? [...kills].reverse().find((k) => room && k.victim === room.sessionId) : undefined;
-  const hitShown = now - hitAt < 300;
-  const killShown = now - killAt < 700;
   // Damage direction: screen angle (clockwise from straight ahead) of whoever just hit me.
   const meSnap = room ? snap.players.find((p) => p.id === room.sessionId) : undefined;
   const hurtAge = now - hurt.at;
@@ -1824,17 +1825,14 @@ function LiveHud({
             <span className="absolute left-0 top-1/2 h-0.5 w-2 -translate-y-1/2 bg-white/90" />
             <span className="absolute right-0 top-1/2 h-0.5 w-2 -translate-y-1/2 bg-white/90" />
             <span className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
-            {killShown ? (
-              <span className="absolute inset-[-14px] text-center text-4xl font-black leading-[62px] text-red-500 drop-shadow-[0_0_6px_rgba(239,68,68,0.9)]">✕</span>
-            ) : (
-              hitShown && <span className="absolute inset-[-6px] text-center text-2xl font-black leading-[46px] text-white">✕</span>
-            )}
           </div>
         ) : (
           <span className="block h-1.5 w-1.5 rounded-full bg-white/70" />
         )}
       </div>
     )}
+    {/* my shot landed: hit and kill markers, the skull that floats off, the corners lighting up on a kill */}
+    {room && mode === "walk" && snap.alive && hud.view !== "face" && <HitFeedback hitAt={hitAt} killAt={killAt} now={now} />}
 
     {/* status + minimap */}
     <div className="pointer-events-none absolute left-2 top-2 z-20 flex flex-col gap-2 sm:left-3 sm:top-3">
