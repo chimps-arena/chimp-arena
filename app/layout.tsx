@@ -61,7 +61,7 @@ export const metadata: Metadata = {
   keywords: ["Astrochimpz", "$CHIMP", "CHIMP token", "Solana game", "space game", "web3 game", "NFT game", "Astrochimp NFT", "GameFi"],
   // No canonical here on purpose. Metadata is inherited: a canonical set in
   // this layout told search engines that every page without one of its own
-  // (the game, the pilot pages) was a copy of the homepage. Each page names
+  // (the game, Safu Bank, My Assets) was a copy of the homepage. Each page names
   // its own address; the homepage does it in app/page.tsx.
   // Proof of ownership for Search Console and Bing Webmaster Tools (lib/site.ts).
   verification: {
