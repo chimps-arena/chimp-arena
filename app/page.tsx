@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Compass, Gem, Hammer, Coins, Play, Trophy, type LucideIcon } from "lucide-react";
@@ -15,9 +16,57 @@ import { RosterPicker } from "@/components/home/roster-picker";
 import { loadRoster } from "@/components/home/roster";
 import heroWidths from "@/components/home/hero-widths.json";
 import { WhereWereGoing } from "@/components/home/where-were-going";
+import { JsonLd } from "@/components/json-ld";
+import { SOCIAL_LINKS } from "@/lib/links";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
 
 // The roster reads the live art list; refresh it hourly (same as /mint).
 export const revalidate = 3600;
+
+// Title and description come from the root layout; the address is this page's own.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+/**
+ * Who we are, for search engines: the company, the site and the game, tied
+ * together by @id so each can point at the others. Only things a visitor
+ * can check on the site itself.
+ */
+const HOME_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_ORIGIN}/#organization`,
+      name: SITE_NAME,
+      legalName: "Astrochimpz LLC",
+      url: SITE_ORIGIN,
+      logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/icon.png`, width: 256, height: 256 },
+      // The Telegram link is an invitation, not a profile, so it is left out.
+      sameAs: SOCIAL_LINKS.filter((s) => s.name !== "Telegram").map((s) => s.href),
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_ORIGIN}/#website`,
+      name: SITE_NAME,
+      url: SITE_ORIGIN,
+      description: SITE_DESCRIPTION,
+      inLanguage: "en",
+      publisher: { "@id": `${SITE_ORIGIN}/#organization` },
+    },
+    {
+      "@type": "VideoGame",
+      "@id": `${SITE_ORIGIN}/astroworld#game`,
+      name: "Astroworld",
+      url: `${SITE_ORIGIN}/astroworld`,
+      description: "Fight in the Arena and explore Astroworld: the live multiplayer game of the Astrochimpz.",
+      image: `${SITE_ORIGIN}/og.jpg`,
+      gamePlatform: "Web browser",
+      applicationCategory: "Game",
+      playMode: "MultiPlayer",
+      publisher: { "@id": `${SITE_ORIGIN}/#organization` },
+    },
+  ],
+};
 
 /**
  * The three characters across the hero, left to right: one from each tier,
@@ -115,6 +164,7 @@ export default async function Home() {
 
   return (
     <div className="hud flex flex-col gap-16 pb-8 sm:gap-24">
+      <JsonLd data={HOME_DATA} />
       <HomeRedirect />
 
       {/* ---------- hero: the cast on the left, the lockup on the right ---------- */}

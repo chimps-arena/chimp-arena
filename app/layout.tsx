@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Chakra_Petch, Sora, Space_Mono, Unbounded } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 import { SessionProvider } from "@/components/session-provider";
 import { WalletSessionGuard } from "@/components/wallet-session-guard";
@@ -7,10 +8,19 @@ import { TxTrackerProvider } from "@/components/tx-tracker";
 import { AppScene } from "@/components/app-scene";
 import { NavBar } from "@/components/nav-bar";
 import { RefCapture } from "@/components/growth/ref-capture";
+import { GoogleAnalytics } from "@/components/analytics/google-analytics";
+import { CookieChoicesLink, CookieConsent } from "@/components/analytics/cookie-consent";
 import { WelcomeBack } from "@/components/growth/welcome-back";
 import { CopyContractAddress, SocialLinks } from "@/components/social-links";
 import { BUY_CHIMP_URL, CHART_URL, SIMILAR_GAMES, SOLSCAN_TOKEN_URL } from "@/lib/links";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
+import {
+  BING_SITE_VERIFICATION,
+  GOOGLE_SITE_VERIFICATION,
+  SHARE_PICTURE,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_ORIGIN,
+} from "@/lib/site";
 
 // Body: clean, warm geometric sans.
 const bodyFont = Sora({
@@ -40,16 +50,6 @@ const hudFont = Chakra_Petch({
   style: ["normal", "italic"],
 });
 
-// The picture a shared link shows (scripts/make-share-art.mjs). X, Telegram and
-// the rest keep their own copy of a picture until its address changes, so
-// raise the number when the picture is redrawn.
-const SHARE_PICTURE = {
-  url: "/og.jpg?v=2",
-  width: 1200,
-  height: 630,
-  alt: "Three Astrochimpz characters beside the crown mark and the words Astrochimpz, Chimp Arena",
-};
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   title: {
@@ -59,7 +59,15 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: ["Astrochimpz", "$CHIMP", "CHIMP token", "Solana game", "space game", "web3 game", "NFT game", "Astrochimp NFT", "GameFi"],
-  alternates: { canonical: "/" },
+  // No canonical here on purpose. Metadata is inherited: a canonical set in
+  // this layout told search engines that every page without one of its own
+  // (the game, the pilot pages) was a copy of the homepage. Each page names
+  // its own address; the homepage does it in app/page.tsx.
+  // Proof of ownership for Search Console and Bing Webmaster Tools (lib/site.ts).
+  verification: {
+    ...(GOOGLE_SITE_VERIFICATION ? { google: GOOGLE_SITE_VERIFICATION } : {}),
+    ...(BING_SITE_VERIFICATION ? { other: { "msvalidate.01": BING_SITE_VERIFICATION } } : {}),
+  },
   openGraph: {
     type: "website",
     url: SITE_ORIGIN,
@@ -101,6 +109,8 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <AppScene />
         <RefCapture />
+        <GoogleAnalytics />
+        <CookieConsent />
         <SessionProvider>
           <TxTrackerProvider>
             <WalletSessionGuard />
@@ -127,9 +137,11 @@ export default function RootLayout({
                   <span>© {new Date().getFullYear()} Astrochimpz LLC</span>
                   <a href={CHART_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Chart</a>
                   <a href={SOLSCAN_TOKEN_URL} target="_blank" rel="noopener noreferrer" className="hover:text-foreground">Solscan</a>
+                  <Link href="/blog" className="hover:text-foreground">Blog</Link>
                   <a href="/whitepaper" className="hover:text-foreground">Whitepaper</a>
                   <a href="/legal" className="hover:text-foreground">Legal</a>
                   <a href="/legal/mint-license" className="hover:text-foreground">NFT Mint Terms</a>
+                  <CookieChoicesLink />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted" style={{ borderColor: "var(--hud-edge)" }}>
                   <span className="hud-label">Other web3 games</span>

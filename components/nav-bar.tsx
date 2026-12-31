@@ -25,6 +25,7 @@ const LINKS: { href: string; label: string; live?: boolean }[] = [
   { href: "/market", label: "Market" },
   { href: "/my-assets", label: "My Assets" },
   { href: "/whitepaper", label: "Whitepaper" },
+  { href: "/blog", label: "Blog" },
 ];
 
 export function NavBar() {
