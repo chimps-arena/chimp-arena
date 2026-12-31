@@ -70,7 +70,7 @@ import { Building, type WorldProperty } from "./buildings";
 import { GameBloom, bloomAllowed } from "./bloom";
 import { ModelErrorBoundary } from "./model-error-boundary";
 import { DISTRICT_HALF, SHOWROOM, STATIC_COLLIDERS, WorldBackdrop, WorldLighting, WorldScenery } from "./world";
-import { markStage, noteProblem, rememberSafe } from "./load-report";
+import { leaveGame, markStage, noteProblem, noteSettings, rememberSafe, setGraphicsStats } from "./load-report";
 import { endTalk, npcPositions, Npcs, playerPosition, npcTalkStore, toggleTalk, trackPlayerForNpcs } from "./npcs";
 import { NpcHud, type NpcContext } from "./npc-dialog";
 import { registerProperties } from "./property-panel";
@@ -107,6 +107,7 @@ import { AIM_ASSIST, nearestToCrosshair, type AssistTarget } from "./aim-assist"
 import { emptyTouchInput, TouchControls, useFullscreen, usePhoneScreen, type TouchInput } from "./touch-controls";
 import { DoorCam, FrontDoor } from "./front-door";
 import { ArenaRadar, ControlsCard, KillToast } from "./match-feel";
+import { HitFeedback, hitFeedback, landedOnHead } from "./hit-feedback";
 import { matchEnded, openCareer } from "./career";
 import { FeedbackButton, FeedbackForm } from "./feedback";
 
@@ -1155,6 +1156,7 @@ function useHubRoom(name: string | undefined, loggedIn: boolean, initialSkin: st
           if (k.killer === joined.sessionId) {
             sfx.kill();
             stores.killAt.set(Date.now());
+            hitFeedback.kill(k.headshot, venue.where === "arena");
             const me = playerPosition();
             const sponsor = storyStore.get().sponsor;
             if (sponsor && inArena(me.x, me.z)) adjustRep(sponsor, 2);
@@ -1169,6 +1171,7 @@ function useHubRoom(name: string | undefined, loggedIn: boolean, initialSkin: st
               stores.hit.set(Date.now());
               fx.emit({ kind: "impact", at: shot.end, color: HIT_SPARK, from: shot.o });
               sfx.hit();
+              hitFeedback.hit(landedOnHead(shot.end, (joined.state as Partial<HubState>).players?.get(shot.hit)));
             }
             return;
           }
@@ -1393,7 +1396,10 @@ interface World3DProps {
    */
   arenaOnly: boolean;
   /** The device took the graphics away (usually out of memory): nothing more will be drawn. */
-  onGraphicsLost: () => void;
+  /** The device took the graphics away; `background` = while the player was not looking at the page. */
+  onGraphicsLost: (background: boolean) => void;
+  /** ...and gave them back. */
+  onGraphicsBack: () => void;
 }
 
 /**
@@ -1485,7 +1491,19 @@ const World3D = memo(function World3D({
   door,
   arenaOnly,
   onGraphicsLost,
+  onGraphicsBack,
 }: World3DProps) {
+  // Closing the game releases the graphics on purpose: the 3D library does it half a second
+  // after the canvas has gone. That is not the device taking them away. It was being reported
+  // as that for every player who left by the game's own link.
+  const closing = useRef(false);
+  useEffect(() => {
+    closing.current = false;
+    return () => {
+      closing.current = true;
+      setGraphicsStats(null);
+    };
+  }, []);
   const state = room?.state as HubState | undefined;
   const q = useSyncExternalStore(qualityStore.subscribe, qualityStore.get, qualityStore.getServer).settings;
   // Antialiasing can only be chosen when the canvas is made: it follows the
@@ -1510,15 +1528,23 @@ const World3D = memo(function World3D({
         gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
         // Dev-only hooks for scripts/astroworld-snapshot.mjs (draw-call stats, perf experiments).
         if (QA_HOOKS) Object.assign(window, { __awGl: gl, __awScene: scene, __awLoad: loadCount });
+        // What the scene holds, for the visit's own note and any report it sends (load-report.ts).
+        setGraphicsStats(() => ({ geo: gl.info.memory.geometries, tex: gl.info.memory.textures, prog: gl.info.programs?.length ?? 0, calls: gl.info.render.calls, tris: gl.info.render.triangles }));
         // A phone short of memory takes the graphics away before it closes the page.
         // Say so (HubScene shows a way back in) instead of leaving a frozen picture.
+        // A phone also takes them from a page nobody is looking at; that says nothing about memory.
         gl.domElement.addEventListener("webglcontextlost", (e) => {
           // Leaving the game for another page of the site takes this canvas off the page, and the
           // 3D library then hands the graphics back on purpose. Nothing went wrong: say nothing.
-          if (!gl.domElement.isConnected) return;
+          if (closing.current || !gl.domElement.isConnected) return;
+          // Lets the browser hand them back when it can ("webglcontextrestored").
           e.preventDefault();
-          noteProblem("graphics-lost", "webglcontextlost");
-          onGraphicsLost();
+          const background = document.hidden;
+          noteProblem("graphics-lost", background ? "webglcontextlost in the background" : "webglcontextlost");
+          onGraphicsLost(background);
+        });
+        gl.domElement.addEventListener("webglcontextrestored", () => {
+          if (!closing.current) onGraphicsBack();
         });
       }}
     >
@@ -1759,8 +1785,6 @@ function LiveHud({
   // A phone has less room: the last three there, five on a monitor.
   const recentKills = kills.filter((k) => now - k.at < 6000).slice(touch ? -3 : -5);
   const killer = !snap.alive ? [...kills].reverse().find((k) => room && k.victim === room.sessionId) : undefined;
-  const hitShown = now - hitAt < 300;
-  const killShown = now - killAt < 700;
   // Damage direction: screen angle (clockwise from straight ahead) of whoever just hit me.
   const meSnap = room ? snap.players.find((p) => p.id === room.sessionId) : undefined;
   const hurtAge = now - hurt.at;
@@ -1801,17 +1825,14 @@ function LiveHud({
             <span className="absolute left-0 top-1/2 h-0.5 w-2 -translate-y-1/2 bg-white/90" />
             <span className="absolute right-0 top-1/2 h-0.5 w-2 -translate-y-1/2 bg-white/90" />
             <span className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
-            {killShown ? (
-              <span className="absolute inset-[-14px] text-center text-4xl font-black leading-[62px] text-red-500 drop-shadow-[0_0_6px_rgba(239,68,68,0.9)]">✕</span>
-            ) : (
-              hitShown && <span className="absolute inset-[-6px] text-center text-2xl font-black leading-[46px] text-white">✕</span>
-            )}
           </div>
         ) : (
           <span className="block h-1.5 w-1.5 rounded-full bg-white/70" />
         )}
       </div>
     )}
+    {/* my shot landed: hit and kill markers, the skull that floats off, the corners lighting up on a kill */}
+    {room && mode === "walk" && snap.alive && hud.view !== "face" && <HitFeedback hitAt={hitAt} killAt={killAt} now={now} />}
 
     {/* status + minimap */}
     <div className="pointer-events-none absolute left-2 top-2 z-20 flex flex-col gap-2 sm:left-3 sm:top-3">
@@ -2171,8 +2192,11 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
   const [worldSeen, setWorldSeen] = useState(false);
   if (!door && venue.where !== "arena" && !worldSeen) setWorldSeen(true);
   const arenaOnly = (graphics.arenaOnly || !worldSeen) && (door || venue.where === "arena");
-  const [graphicsLost, setGraphicsLost] = useState(false);
-  const onGraphicsLost = useCallback(() => setGraphicsLost(true), []);
+  // "front": taken while the player was playing (a device short of memory). "background": taken
+  // while they were away from the page, which phones do to any tab and says nothing about memory.
+  const [graphicsLost, setGraphicsLost] = useState<false | "front" | "background">(false);
+  const onGraphicsLost = useCallback((background: boolean) => setGraphicsLost(background ? "background" : "front"), []);
+  const onGraphicsBack = useCallback(() => setGraphicsLost(false), []);
   // Nobody watches the game assemble itself (scene-ready.ts). Behind the front door the
   // scene stays covered until it is whole; on the way into a match or the world a curtain
   // stays up until the place and the people in it are there. Both then fade.
@@ -2187,8 +2211,16 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
     return () => matchRoom.set(OPEN_WORLD);
   }, [venue]);
   // How far this visit got, for the device's own account of it (load-report.ts).
+  // The game is on the page: at its start screen. When it comes off the page (the player took a
+  // link to the rest of the site) the note is closed, so nothing that happens to the tab later
+  // is counted as the game failing.
   useEffect(() => {
-    markStage("door", { tier: graphics.tier, safe: graphics.safe });
+    markStage("door");
+    return leaveGame;
+  }, []);
+  // Apart from the stage: Auto can step the graphics down mid-match, and that is not a return to the start screen.
+  useEffect(() => {
+    noteSettings({ tier: graphics.tier, safe: graphics.safe });
   }, [graphics.tier, graphics.safe]);
   useEffect(() => {
     if (status !== "online" || !room) return;
@@ -2519,6 +2551,7 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
         door={door}
         arenaOnly={arenaOnly}
         onGraphicsLost={onGraphicsLost}
+        onGraphicsBack={onGraphicsBack}
       />
 
       {/* the scene behind the front door: covered while it is built, then faded in whole */}
@@ -2678,12 +2711,17 @@ export function HubScene({ playerName, loggedIn }: { playerName?: string; logged
       {graphicsLost && (
         <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/85 p-4">
           <div className="gh-panel gh-panel-solid max-w-sm p-5 text-center text-sm text-white">
-            <div className="gh-title text-lg">The graphics stopped</div>
-            <p className="mt-2 text-white/70">Your device took the game&apos;s graphics away, usually because it ran short of memory. Reloading starts the game again on lighter settings.</p>
+            <div className="gh-title text-lg">{graphicsLost === "background" ? "The game was paused" : "The graphics stopped"}</div>
+            <p className="mt-2 text-white/70">
+              {graphicsLost === "background"
+                ? "Your device set the game's graphics aside while you were away. Reload to pick it up again."
+                : "Your device took the game's graphics away, usually because it ran short of memory. Reloading starts the game again on lighter settings."}
+            </p>
             <button
               type="button"
               onClick={() => {
-                rememberSafe();
+                // Lighter settings for a week only when it happened in front of the player.
+                if (graphicsLost === "front") rememberSafe();
                 window.location.reload();
               }}
               className="gh-btn gh-gold mt-4"

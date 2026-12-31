@@ -12,9 +12,10 @@ export const metadata: Metadata = {
 /**
  * Astrochimpz LLC's legal terms, as supplied by the founders (document
  * dated December 6, 2026; devlog #37). The wording is theirs and is kept
- * as written, with three marked additions (in 3.4: the referral cookie,
- * what the Astroworld beta keeps and sends about a visit, and Google
- * Analytics, shown only while it is switched on) -
+ * as written, with four marked additions (in 3.4: the referral cookie,
+ * what the Astroworld beta keeps and sends about a visit, the daily
+ * visitor count, and Google Analytics, shown only while it is switched
+ * on) -
  * change it only from a new founder-supplied document, and update
  * LEGAL_UPDATED with it. The NFT Mint & License Terms are a
  * separate document at /legal/mint-license.
@@ -204,15 +205,21 @@ export default function LegalPage() {
           kept with what you wrote, where you were in the game, your device type and browser, your account if you
           are signed in, and any contact detail you choose to add.
         </P>
-        {/* Added to the founders' text (2026-12-31) so the policy names Google Analytics. Shown only
-            while analytics is switched on (lib/site.ts). Awaiting attorney review. */}
+        {/* Not in the founders' text: added 2026-12-26, awaiting attorney review, so the policy names how the site counts its visitors. */}
+        <P>
+          We count how many visitors the site has each day without cookies and without storing IP addresses: all
+          that is kept is a one-way code, worked out from your IP address and browser type, that changes every day.
+        </P>
+        {/* Not in the founders' text: added 2026-12-31, awaiting attorney review, so the policy names Google
+            Analytics. Shown only while analytics is switched on (lib/site.ts). */}
         {GA_MEASUREMENT_ID && (
           <P>
-            We use Google Analytics to count visits and to see which pages are read. It sets its own cookies and
-            sends Google the pages you open on this site, the kind of device and browser you use, and your
-            approximate location. Its advertising features are switched off. In the European Economic Area, the
-            United Kingdom and Switzerland those cookies are set only if you say yes when asked. Anyone can change
-            their answer at any time with the Cookie choices link at the foot of every page.
+            We also use Google Analytics to see which pages are read and how visitors find the site. Unlike our
+            own count, it sets its own cookies and sends Google the pages you open on this site, the kind of
+            device and browser you use, and your approximate location. Its advertising features are switched
+            off. In the European Economic Area, the United Kingdom and Switzerland those cookies are set only if
+            you say yes when asked. Anyone can change their answer at any time with the Cookie choices link at
+            the foot of every page.
           </P>
         )}
         <SubHeading>3.5 Your Rights</SubHeading>

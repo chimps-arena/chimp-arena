@@ -26,7 +26,9 @@ export type EnvId =
   | "cargo-box"
   | "chimp-stand"
   | "dome"
+  | "field"
   | "foundry"
+  | "founders-club"
   | "fuel-tank-1"
   | "fuel-tank-2"
   | "fuel-tank-3"
@@ -34,9 +36,13 @@ export type EnvId =
   | "fuel-tank-5"
   | "greenhouse"
   | "hangar"
+  | "lab"
+  | "loft-l09"
   | "observatory"
   | "outpost"
+  | "quarry"
   | "rock-armory-front"
+  | "scrapheap"
   | "ship-docking-stand"
   | "tall-comms-tower"
   | "solar-panel-1"
@@ -69,6 +75,14 @@ export const ENV_IDS: EnvId[] = [
   "dome",
   "observatory",
   "yard",
+  "field",
+  // Made with Meshy from the written briefs in docs/meshy-prompts.md (no NFT painting for these), 2026-12-26.
+  "quarry",
+  "scrapheap",
+  "lab",
+  // The models of two Core hero builds, also worn plain by the other lot of their type.
+  "loft-l09",
+  "founders-club",
 ];
 
 export type PetId = "astrodog" | "astrokitty";

@@ -1,10 +1,31 @@
 [
  {
-  "hash": "c278bf8",
+  "hash": "30bd6a5",
   "date": "2026-12-31",
   "kind": "New",
-  "area": "Site",
-  "text": "Google Analytics, search indexing fixes, team and vesting in the whitepaper, and a blog"
+  "area": "astroworld",
+  "text": "A landed shot pops a yellow hit marker, a kill spins a red one out, with skull pop-ups and gold corners"
+ },
+ {
+  "hash": "89a54e4",
+  "date": "2026-12-26",
+  "kind": "New",
+  "area": "devlog",
+  "text": "The team's analytics page, and a visitor count with no cookies"
+ },
+ {
+  "hash": "da1c4f7",
+  "date": "2026-12-26",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "One unexplained close costs a day of light graphics, not a week; a tab the browser set aside is not a crash"
+ },
+ {
+  "hash": "6d3af15",
+  "date": "2026-12-26",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "Quarries, the scrapheap, labs and fields get their own buildings; every foundry, loft and club wears its model"
  },
  {
   "hash": "904d56e",
@@ -14,11 +35,25 @@
   "text": "The Welcome back popup shows the crown, fits long names and scrolls on a short screen"
  },
  {
+  "hash": "a38b0e2",
+  "date": "2026-12-26",
+  "kind": "Faster",
+  "area": "astroworld",
+  "text": "Phone characters leave out the two clips the game never plays"
+ },
+ {
   "hash": "12c14d7",
   "date": "2026-12-26",
   "kind": "New",
   "area": "crews",
   "text": "A member's Arena Glory counts toward their crew up to 500 a day"
+ },
+ {
+  "hash": "d8cfe2f",
+  "date": "2026-12-26",
+  "kind": "Fix",
+  "area": "astroworld",
+  "text": "Leaving the game is no longer reported as the graphics failing"
  },
  {
   "hash": "5ce5076",

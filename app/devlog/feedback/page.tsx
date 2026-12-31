@@ -70,6 +70,17 @@ function facts(c: FeedbackContext): string[] {
   if (gpu) out.push(gpu);
   const inStage = num(c, "inStage");
   if (inStage !== null) out.push(`${inStage} s into that stage`);
+  if (c.hidden === true) out.push("the page was in the background");
+  const shapes = num(c, "geometries");
+  const pictures = num(c, "textures");
+  if (shapes !== null && pictures !== null) {
+    const shaders = num(c, "shaders");
+    const calls = num(c, "drawCalls");
+    const script = num(c, "scriptMB");
+    out.push(
+      `holding ${shapes} shapes, ${pictures} pictures${shaders !== null ? `, ${shaders} shaders` : ""}${calls !== null ? `, ${calls} draw calls a frame` : ""}${script !== null ? `, ${script} MB of script memory` : ""}`,
+    );
+  }
   if (c.online === false) out.push("not connected to the game server");
   return out;
 }

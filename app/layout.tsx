@@ -11,6 +11,7 @@ import { RefCapture } from "@/components/growth/ref-capture";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { CookieChoicesLink, CookieConsent } from "@/components/analytics/cookie-consent";
 import { WelcomeBack } from "@/components/growth/welcome-back";
+import { VisitCounter } from "@/components/growth/visit-counter";
 import { CopyContractAddress, SocialLinks } from "@/components/social-links";
 import { BUY_CHIMP_URL, CHART_URL, SIMILAR_GAMES, SOLSCAN_TOKEN_URL } from "@/lib/links";
 import {
@@ -109,6 +110,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <AppScene />
         <RefCapture />
+        <VisitCounter />
         <GoogleAnalytics />
         <CookieConsent />
         <SessionProvider>

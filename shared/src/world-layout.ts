@@ -124,13 +124,23 @@ const COVER_HEIGHT: Record<string, number> = {
   quarry: 10,
   vault: 5.5,
   array: 2.5,
-  field: 6,
+  field: 8,
 };
 export const DEFAULT_COVER_HEIGHT = 7;
+/**
+ * How wide the cover is, for the kinds of lot that are mostly open ground. A field is bare
+ * regolith with one survey mast on it: only the mast stops anyone, not an 11 m circle of air.
+ * The game server reads this too (it stops shots at cover), so a change here reaches shots
+ * only with the next server release; walking is the player's own device and follows the site.
+ */
+const COVER_RADIUS: Record<string, number> = {
+  field: 1,
+};
+export const DEFAULT_COVER_RADIUS = BUILDING_RADIUS - 1.5;
 
 /** The cover a property's building gives: the same circle the client walks around. */
 export function buildingCover(place: Placement, type: string): Cover {
-  return [place.x - Math.sin(place.ry) * 1.5, place.z - Math.cos(place.ry) * 1.5, BUILDING_RADIUS - 1.5, COVER_HEIGHT[type] ?? DEFAULT_COVER_HEIGHT];
+  return [place.x - Math.sin(place.ry) * 1.5, place.z - Math.cos(place.ry) * 1.5, COVER_RADIUS[type] ?? DEFAULT_COVER_RADIUS, COVER_HEIGHT[type] ?? DEFAULT_COVER_HEIGHT];
 }
 
 /** Every building's cover, laid out exactly as the client lays out the world. */
