@@ -21,6 +21,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, rmSync, utimesSync } from "node:fs";
 import { join, extname } from "node:path";
 import { homedir } from "node:os";
+import { download } from "./meshy-download.mjs";
 
 const API = "https://api.meshy.ai/openapi";
 const KEY = process.env.MESHY_API_KEY;
@@ -80,7 +81,6 @@ async function waitFor(path, label) {
     await new Promise((r) => setTimeout(r, 8000));
   }
 }
-const download = async (url, file) => writeFileSync(file, Buffer.from(await (await fetchRetry(url)).arrayBuffer()));
 
 /**
  * Starts a paid task and returns its id. A request is never sent twice: if the line drops before

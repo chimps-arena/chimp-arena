@@ -2,6 +2,7 @@
 //
 //   node scripts/meshy-character-art.mjs <in.glb> "<reference picture>" <out.glb> [--preview <dir>]
 //        [--shape 2] [--sigma 0.3] [--detail 0.5] [--facing 0.1,0.4] [--through 0.13,0.19] [--sheet 0.025,0.045] [--same 0.9,1.5]
+//        [--backdrop auto]
 //
 // Why: Meshy's texture is "de-lit": even, flat colour with the picture's shading taken out, and
 // often lighter than the art. The picture itself has the look the artists chose: deep folds, lit
@@ -87,6 +88,8 @@ through.push(...(sheet.length >= 2 && sheet[1] > sheet[0] ? sheet.slice(0, 2) : 
 // how far apart (in stops) the two sides of a thin part may be in Meshy's texture and still count as the same thing
 const same = flag("--same", "0.9,1.5").split(",").map(Number);
 if (same.length < 2 || !(same[1] > same[0])) same.splice(0, 2, 0, 0);
+// how the figure is told from the picture's backdrop: rows | smooth | auto (rows, and smooth if that does not line up). See cutOut in the page.
+const backdrop = flag("--backdrop", "auto");
 const preview = flag("--preview");
 if (preview) mkdirSync(preview, { recursive: true });
 
@@ -122,17 +125,106 @@ const img = new Image(); img.src = "/reference"; await img.decode();
 const cv = Object.assign(document.createElement("canvas"), { width: N, height: N });
 const c2 = cv.getContext("2d", { willReadFrequently: true }); c2.drawImage(img, 0, 0, N, N);
 const ref = c2.getImageData(0, 0, N, N).data;
-const rough = new Uint8Array(N * N);
-for (let y = 0; y < N; y++) {
-  let r = 0, g = 0, b = 0, n = 0;
-  for (const x of [2, 6, 10, 14, N - 15, N - 11, N - 7, N - 3]) { const i = (y * N + x) * 4; r += ref[i]; g += ref[i + 1]; b += ref[i + 2]; n++; }
-  r /= n; g /= n; b /= n;
-  for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; rough[y * N + x] = Math.abs(ref[i] - r) + Math.abs(ref[i + 1] - g) + Math.abs(ref[i + 2] - b) > 60 ? 1 : 0; }
-}
+// Two ways to tell the figure from the backdrop (window.cutOut):
+//   "rows"    each row's backdrop is the colour at its two ends. Right for an even backdrop.
+//   "smooth"  the backdrop is one smooth surface fitted to the picture's own backdrop pixels, and the figure
+//             is what the backdrop cannot reach from the picture's frame. For a backdrop that is lighter in
+//             the middle than at the edges, and for clothes of nearly the backdrop's colour: there "rows"
+//             takes the gap between arm and body for figure, or leaves holes in a white jacket.
 const fig = new Uint8Array(N * N);
-for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { let s = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) s += rough[(y + dy) * N + x + dx]; fig[y * N + x] = s >= 13 ? 1 : 0; }
 let fx0 = N, fx1 = 0, fy0 = N, fy1 = 0;
-for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fig[y * N + x]) { fx0 = Math.min(fx0, x); fx1 = Math.max(fx1, x); fy0 = Math.min(fy0, y); fy1 = Math.max(fy1, y); }
+function settle(rough) { // a pixel counts where most of the 5 x 5 around it does
+  fig.fill(0);
+  for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { let s = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) s += rough[(y + dy) * N + x + dx]; fig[y * N + x] = s >= 13 ? 1 : 0; }
+}
+function byRows() {
+  const rough = new Uint8Array(N * N);
+  for (let y = 0; y < N; y++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (const x of [2, 6, 10, 14, N - 15, N - 11, N - 7, N - 3]) { const i = (y * N + x) * 4; r += ref[i]; g += ref[i + 1]; b += ref[i + 2]; n++; }
+    r /= n; g /= n; b /= n;
+    for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; rough[y * N + x] = Math.abs(ref[i] - r) + Math.abs(ref[i + 1] - g) + Math.abs(ref[i + 2] - b) > 60 ? 1 : 0; }
+  }
+  settle(rough);
+}
+function bySurface() {
+  const K = 10, T = 34;
+  const terms = (x, y) => [1, x, y, x * x, x * y, y * y, x * x * x, x * x * y, x * y * y, y * y * y];
+  const solve = (A, rhs) => { // K equations, K unknowns
+    const n = rhs.length, m = A.map((row, i) => [...row, rhs[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+      [m[c], m[p]] = [m[p], m[c]];
+      const d = m[c][c] || 1e-12;
+      for (let k = c; k <= n; k++) m[c][k] /= d;
+      for (let r = 0; r < n; r++) if (r !== c) { const q = m[r][c]; if (q) for (let k = c; k <= n; k++) m[r][k] -= q * m[c][k]; }
+    }
+    return m.map((row) => row[n]);
+  };
+  // start from the picture's frame, which is backdrop; then fit, see what the backdrop reaches, and fit again
+  let bg = new Uint8Array(N * N);
+  const F = Math.round(N * 0.03);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x < F || x >= N - F || y < F || y >= N - F) bg[y * N + x] = 1;
+  for (let round = 0; round < 5; round++) {
+    const A = Array.from({ length: K }, () => new Float64Array(K)), B = [new Float64Array(K), new Float64Array(K), new Float64Array(K)];
+    for (let y = 0; y < N; y += 3) for (let x = 0; x < N; x += 3) {
+      if (!bg[y * N + x]) continue;
+      const t = terms((x / N) * 2 - 1, (y / N) * 2 - 1), i = (y * N + x) * 4;
+      for (let p = 0; p < K; p++) { for (let q = p; q < K; q++) A[p][q] += t[p] * t[q]; for (let c = 0; c < 3; c++) B[c][p] += t[p] * ref[i + c]; }
+    }
+    for (let p = 0; p < K; p++) for (let q = 0; q < p; q++) A[p][q] = A[q][p];
+    const coef = [0, 1, 2].map((c) => solve(A.map((row) => [...row]), [...B[c]]));
+    const like = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const t = terms((x / N) * 2 - 1, (y / N) * 2 - 1), i = (y * N + x) * 4, e = [0, 0, 0];
+      let d = 0, dot = 0, len = 0;
+      for (let c = 0; c < 3; c++) { let v = 0; for (let p = 0; p < K; p++) v += coef[c][p] * t[p]; e[c] = v; d += Math.abs(ref[i + c] - v); dot += ref[i + c] * v; len += v * v; }
+      let ok = d < T;
+      if (!ok) { // a soft shadow on the floor: the backdrop's own colour, a little darker
+        const k = dot / len;
+        if (k > 0.62 && k < 1.02) { let r = 0; for (let c = 0; c < 3; c++) r += Math.abs(ref[i + c] - k * e[c]); ok = r < 12; }
+      }
+      like[y * N + x] = ok ? 1 : 0;
+    }
+    bg = new Uint8Array(N * N);
+    const stack = [];
+    for (let x = 0; x < N; x++) stack.push(x, (N - 1) * N + x);
+    for (let y = 0; y < N; y++) stack.push(y * N, y * N + N - 1);
+    while (stack.length) {
+      const p = stack.pop();
+      if (bg[p] || !like[p]) continue;
+      bg[p] = 1;
+      const x = p % N, y = (p - x) / N;
+      if (x > 0) stack.push(p - 1); if (x < N - 1) stack.push(p + 1); if (y > 0) stack.push(p - N); if (y < N - 1) stack.push(p + N);
+    }
+  }
+  const rough = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) rough[i] = bg[i] ? 0 : 1;
+  settle(rough);
+  // one figure: the largest piece. Scraps of floor the surface did not follow are not part of it.
+  const label = new Int32Array(N * N); let best = 0, bestSize = 0, next = 0;
+  for (let start = 0; start < N * N; start++) {
+    if (!fig[start] || label[start]) continue;
+    const id = ++next, stack = [start]; let size = 0;
+    while (stack.length) {
+      const p = stack.pop();
+      if (!fig[p] || label[p]) continue;
+      label[p] = id; size++;
+      const x = p % N, y = (p - x) / N;
+      if (x > 0) stack.push(p - 1); if (x < N - 1) stack.push(p + 1); if (y > 0) stack.push(p - N); if (y < N - 1) stack.push(p + N);
+    }
+    if (size > bestSize) { bestSize = size; best = id; }
+  }
+  for (let i = 0; i < N * N; i++) if (label[i] !== best) fig[i] = 0;
+}
+window.cutOut = (mode) => {
+  if (mode === "smooth") bySurface(); else byRows();
+  fx0 = N; fx1 = 0; fy0 = N; fy1 = 0;
+  let count = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fig[y * N + x]) { count++; fx0 = Math.min(fx0, x); fx1 = Math.max(fx1, x); fy0 = Math.min(fy0, y); fy1 = Math.max(fy1, y); }
+  return count;
+};
+window.cutOut("rows");
 
 const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 200);
 /** p = { d: distance from the figure, h: camera height, s: pixels per unit at the figure, ox, oy: where its middle lands in the picture, yaw } */
@@ -638,8 +730,18 @@ await send("Page.enable");
 await send("Page.navigate", { url: ORIGIN });
 for (let i = 0; i < 480 && !(await run("window.ready === true").catch(() => false)); i++) await sleep(250);
 
+if (backdrop === "smooth") await run('window.cutOut("smooth")');
 let fit = await run("window.fit()");
-console.log(`camera found: outlines overlap ${(fit.iou * 100).toFixed(1)}% (iou)`);
+console.log(`camera found: outlines overlap ${(fit.iou * 100).toFixed(1)}% (iou)${backdrop === "smooth" ? ", figure cut out against a smooth backdrop" : ""}`);
+if (fit.iou < 0.93 && backdrop === "auto") {
+  // the cut-out may be what is wrong, not the model: try the other way of telling figure from backdrop
+  // (below 93% there is something to gain: a cut-out that takes backdrop for figure paints grey on the edges)
+  await run('window.cutOut("smooth")');
+  const again = await run("window.fit()");
+  console.log(`  figure cut out against a smooth backdrop instead: outlines overlap ${(again.iou * 100).toFixed(1)}%`);
+  if (again.iou > fit.iou) fit = again;
+  else await run('window.cutOut("rows")');
+}
 if (fit.iou < 0.85) throw new Error("the model does not line up with the picture (under 85%): wrong picture for this model?");
 
 /* ---------- the shape: move the mesh to where the picture has each body part ---------- */

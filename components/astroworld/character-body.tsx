@@ -164,6 +164,10 @@ interface Skeleton {
   armR: Limb | null;
   legL: Limb | null;
   legR: Limb | null;
+  /** Only on a remake in a gown down to the floor: the joint its cloth hangs from (scripts/meshy-character-build.mjs --robe). */
+  robe: Bone | null;
+  /** Only on a remake with a cape, a cloak or a long coat: the joint that cloth turns on (scripts/meshy-character-build.mjs --cape, --coat). */
+  cape: Bone | null;
 }
 
 interface GlbRuntime {
@@ -179,6 +183,8 @@ interface GlbRuntime {
   touched: Touched[];
   /** The same for the hips' height, which a crouch lowers. */
   hipsAt: { clean: THREE.Vector3; mine: THREE.Vector3 };
+  /** For a cape: the axis its joint turns on and how far (radians) a full crouch lays it back. The model file carries both. */
+  capeLift: { axis: THREE.Vector3; angle: number } | null;
   current: string | null;
   /** The move whose clip is playing (after falling back to one the model has). */
   playing: ClipRole | null;
@@ -275,6 +281,8 @@ function findBones(model: THREE.Object3D): Skeleton {
     armR: limb(/right_?arm$/i, /right_?forearm$/i, /right_?hand$/i),
     legL: limb(/left_?upleg$/i, /left_?leg$/i, /left_?foot$/i),
     legR: limb(/right_?upleg$/i, /right_?leg$/i, /right_?foot$/i),
+    robe: find(/robe$/i),
+    cape: find(/cape$/i),
   };
 }
 
@@ -433,7 +441,7 @@ const ease = (cur: number, to: number, rate: number, dt: number) => cur + (to - 
 
 /** Hips down, knees bent, feet left where the clip put them. */
 function crouchLegs(rt: GlbRuntime, outer: THREE.Object3D, amount: number) {
-  const { hips, legL, legR } = rt.bones;
+  const { hips, legL, legR, robe, cape } = rt.bones;
   if (!hips?.parent || !legL || !legR) return;
   footL.setFromMatrixPosition(legL.end.matrixWorld);
   footR.setFromMatrixPosition(legR.end.matrixWorld);
@@ -443,6 +451,10 @@ function crouchLegs(rt: GlbRuntime, outer: THREE.Object3D, amount: number) {
   const unit = vS.setFromMatrixColumn(hips.parent.matrixWorld, 1).length() || 1;
   hips.position.y -= (amount * 0.4) / unit;
   hips.updateWorldMatrix(false, true);
+  // A cape hangs from the hips and would sink through the floor with them: it is laid back as far as keeps its hem on the ground.
+  if (cape && rt.capeLift) cape.quaternion.multiply(qTurn.setFromAxisAngle(rt.capeLift.axis, rt.capeLift.angle * amount));
+  // A gown down to the floor sinks with the hips, legs and all: knees bent under it would come out through the cloth.
+  if (robe) return;
   // Knees bend forward (the way the character faces).
   kneePole.set(0, 0, 1).transformDirection(outer.matrixWorld);
   for (const [leg, at, q] of [
@@ -646,6 +658,10 @@ function makeRuntime(model: THREE.Object3D, animations: THREE.AnimationClip[]): 
   for (let o: THREE.Object3D | null = bones.hips?.parent ?? null; o; o = o === model ? null : o.parent) above.premultiply(o.quaternion);
   const turned = new Set<Bone>(spineChain);
   for (const b of [bones.hips, bones.spine, bones.chest]) if (b) turned.add(b);
+  // A cape's joint says how to lay the cloth back in a crouch; it is then one more bone turned on top of the clip.
+  const lift = bones.cape?.userData.cape as { axis?: number[]; crouch?: number } | undefined;
+  const capeLift = lift?.axis?.length === 3 && lift.crouch ? { axis: new THREE.Vector3().fromArray(lift.axis), angle: lift.crouch } : null;
+  if (capeLift && bones.cape) turned.add(bones.cape);
   return {
     mixer,
     actions,
@@ -657,6 +673,7 @@ function makeRuntime(model: THREE.Object3D, animations: THREE.AnimationClip[]): 
     // "mine" starts as something no bone holds, so the first frame takes the clip's value as it is.
     touched: [...turned].map((bone) => ({ bone, clean: bone.quaternion.clone(), mine: new THREE.Quaternion(2, 2, 2, 2) })),
     hipsAt: { clean: bones.hips?.position.clone() ?? new THREE.Vector3(), mine: new THREE.Vector3(NaN, NaN, NaN) },
+    capeLift,
     current: null,
     playing: null,
     armed: 0,

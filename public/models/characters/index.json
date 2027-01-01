@@ -23,11 +23,9 @@
     "file": "chimp-1of1-dex.glb",
     "lite": "lite/chimp-1of1-dex.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -36,7 +34,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "chimp-1of1-kill-boy-tommy": {
@@ -63,11 +63,9 @@
     "file": "chimp-1of1-lex.glb",
     "lite": "lite/chimp-1of1-lex.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -76,18 +74,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "chimp-1of1-napoleon": {
     "file": "chimp-1of1-napoleon.glb",
     "lite": "lite/chimp-1of1-napoleon.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -96,18 +94,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-apex-rex": {
     "file": "rare-apex-rex.glb",
     "lite": "lite/rare-apex-rex.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -116,7 +114,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-aria": {
@@ -143,11 +143,9 @@
     "file": "rare-ash-cold.glb",
     "lite": "lite/rare-ash-cold.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -156,18 +154,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-atisha-the-b": {
     "file": "rare-atisha-the-b.glb",
     "lite": "lite/rare-atisha-the-b.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -176,18 +174,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-bad-mike": {
     "file": "rare-bad-mike.glb",
     "lite": "lite/rare-bad-mike.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -196,18 +194,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-bertha-brick-hit": {
     "file": "rare-bertha-brick-hit.glb",
     "lite": "lite/rare-bertha-brick-hit.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -216,18 +214,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-caesar": {
     "file": "rare-caesar.glb",
     "lite": "lite/rare-caesar.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -236,7 +234,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-deezy-chimp": {
@@ -263,11 +263,9 @@
     "file": "rare-ella.glb",
     "lite": "lite/rare-ella.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -276,18 +274,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-eva": {
     "file": "rare-eva.glb",
     "lite": "lite/rare-eva.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -296,18 +294,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-foxtrot": {
     "file": "rare-foxtrot.glb",
     "lite": "lite/rare-foxtrot.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -316,18 +314,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-isabella": {
     "file": "rare-isabella.glb",
     "lite": "lite/rare-isabella.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -336,18 +334,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-kanuchi": {
     "file": "rare-kanuchi.glb",
     "lite": "lite/rare-kanuchi.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -356,18 +354,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-lady-winter": {
     "file": "rare-lady-winter.glb",
     "lite": "lite/rare-lady-winter.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -376,18 +374,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-lord-julian": {
     "file": "rare-lord-julian.glb",
     "lite": "lite/rare-lord-julian.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -396,18 +394,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-lucian": {
     "file": "rare-lucian.glb",
     "lite": "lite/rare-lucian.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -416,18 +414,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-major-mike": {
     "file": "rare-major-mike.glb",
     "lite": "lite/rare-major-mike.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -436,7 +434,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-rambo": {
@@ -463,11 +463,9 @@
     "file": "rare-senex.glb",
     "lite": "lite/rare-senex.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -476,18 +474,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-soloman": {
     "file": "rare-soloman.glb",
     "lite": "lite/rare-soloman.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -496,18 +494,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "rare-victoria": {
     "file": "rare-victoria.glb",
     "lite": "lite/rare-victoria.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -516,7 +514,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-alena-the-wrench": {
@@ -543,11 +543,9 @@
     "file": "std-alisa.glb",
     "lite": "lite/std-alisa.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -556,18 +554,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-asher": {
     "file": "std-asher.glb",
     "lite": "lite/std-asher.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -576,18 +574,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-astrogaurd-safu-security": {
     "file": "std-astrogaurd-safu-security.glb",
     "lite": "lite/std-astrogaurd-safu-security.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -596,18 +594,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-big-time-danny": {
     "file": "std-big-time-danny.glb",
     "lite": "lite/std-big-time-danny.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -616,18 +614,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-big-trader-joe": {
     "file": "std-big-trader-joe.glb",
     "lite": "lite/std-big-trader-joe.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -636,18 +634,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-billy-the-chimp": {
     "file": "std-billy-the-chimp.glb",
     "lite": "lite/std-billy-the-chimp.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -656,18 +654,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-castro": {
     "file": "std-castro.glb",
     "lite": "lite/std-castro.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -676,18 +674,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-dan-the-bolt": {
     "file": "std-dan-the-bolt.glb",
     "lite": "lite/std-dan-the-bolt.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -696,18 +694,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-dave-from-dock-7": {
     "file": "std-dave-from-dock-7.glb",
     "lite": "lite/std-dave-from-dock-7.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -716,18 +714,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-death": {
     "file": "std-death.glb",
     "lite": "lite/std-death.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -736,18 +734,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-drink-mixer": {
     "file": "std-drink-mixer.glb",
     "lite": "lite/std-drink-mixer.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -756,7 +754,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-lan-the-racecar-driver": {
@@ -783,11 +783,9 @@
     "file": "std-missy-wif-you.glb",
     "lite": "lite/std-missy-wif-you.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -796,18 +794,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-pompus-the-first": {
     "file": "std-pompus-the-first.glb",
     "lite": "lite/std-pompus-the-first.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -816,18 +814,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-sneako": {
     "file": "std-sneako.glb",
     "lite": "lite/std-sneako.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -836,18 +834,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-techno-left-the-building": {
     "file": "std-techno-left-the-building.glb",
     "lite": "lite/std-techno-left-the-building.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -856,18 +854,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-undercover-dave": {
     "file": "std-undercover-dave.glb",
     "lite": "lite/std-undercover-dave.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -876,18 +874,18 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   },
   "std-weapon-specialist-ryan": {
     "file": "std-weapon-specialist-ryan.glb",
     "lite": "lite/std-weapon-specialist-ryan.glb",
     "clips": [
-      "Running",
-      "Walking",
-      "Heavy_Hammer_Swing",
-      "Idle",
       "Regular_Jump",
+      "Idle",
+      "Heavy_Hammer_Swing",
       "victory",
       "Rifle_Idle",
       "Rifle_Jog",
@@ -896,7 +894,9 @@
       "Crouch_Walk",
       "Reload",
       "Death",
-      "Death_Forward"
+      "Death_Forward",
+      "Walking",
+      "Running"
     ]
   }
 }

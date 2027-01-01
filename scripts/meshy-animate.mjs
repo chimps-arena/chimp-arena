@@ -29,6 +29,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { textureCompress, prune, dedup } from "@gltf-transform/functions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { unrig } from "./transfer-clips.mjs";
+import { download } from "./meshy-download.mjs";
 
 const API = "https://api.meshy.ai/openapi";
 const KEY = process.env.MESHY_API_KEY;
@@ -89,8 +90,6 @@ async function waitFor(path, label) {
     await new Promise((r) => setTimeout(r, 8000));
   }
 }
-const download = async (url, file) => writeFileSync(file, Buffer.from(await (await fetchRetry(url)).arrayBuffer()));
-
 /**
  * Starts a paid task and returns its id. A request is never sent twice. If the line drops before
  * Meshy's answer arrives, the task may exist all the same, so this looks for it among the newest
