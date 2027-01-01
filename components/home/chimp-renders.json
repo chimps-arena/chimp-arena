@@ -114,8 +114,7 @@
     "model": "/models/characters/std-drink-mixer.glb"
   },
   "std-lan-the-racecar-driver": {
-    "model": "/models/characters/std-lan-the-racecar-driver.glb",
-    "lite": "/models/characters/lite/std-lan-the-racecar-driver.glb"
+    "model": "/models/characters/std-lan-the-racecar-driver.glb"
   },
   "std-missy-wif-you": {
     "model": "/models/characters/std-missy-wif-you.glb"
