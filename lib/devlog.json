@@ -1,5 +1,12 @@
 [
  {
+  "hash": "e5d2034",
+  "date": "2027-01-01",
+  "kind": "Fix",
+  "area": "Site",
+  "text": "The header stays on one line for a signed-in player, and a long name can no longer push the page sideways"
+ },
+ {
   "hash": "61775e7",
   "date": "2026-12-31",
   "kind": "New",
