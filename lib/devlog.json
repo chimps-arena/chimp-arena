@@ -1,5 +1,12 @@
 [
  {
+  "hash": "0bb192d",
+  "date": "2027-01-02",
+  "kind": "New",
+  "area": "astroworld",
+  "text": "The game page says what the game is, on its loading screen"
+ },
+ {
   "hash": "e5d2034",
   "date": "2027-01-01",
   "kind": "Fix",
