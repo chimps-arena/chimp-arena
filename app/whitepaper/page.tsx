@@ -1,18 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SOLSCAN_TOKEN_URL } from "@/lib/links";
+import {
+  ANNOUNCEMENT_URL,
+  CHIMP_SUPPLY,
+  LIQUIDITY_LOCK_URL,
+  PRICE_CEILING_USD,
+  SUPPLY_CHECKED,
+  TEAM,
+  VESTING,
+  VESTING_DASHBOARD_URL,
+  VESTING_TOTAL,
+  contractUrl,
+  millions,
+  shareOfSupply,
+  unlockLine,
+} from "@/lib/tokenomics";
 
 export const metadata: Metadata = {
   title: "Whitepaper",
-  description: "Astrochimpz ($CHIMP) whitepaper: the game, the roadmap and the tokenomics.",
+  description:
+    "Astrochimpz ($CHIMP) whitepaper: the roadmap, the team, and the tokenomics, with every vesting contract linked so you can check it on-chain.",
   alternates: { canonical: "/whitepaper" },
 };
 
 /**
- * Ported verbatim (wording + allocation data + wallet addresses) from the
- * astrochimpz.com marketing site ahead of the domain migration - see
- * app/legal/page.tsx for why this isn't a rewrite. Allocation wallets here
- * are cross-checked against lib/chain/mint-config.ts: Corporation Reserve
- * below is the same address as ASTRO_CORP_WALLET.
+ * The roadmap wording and the Governance & Revenue section are the
+ * founders', ported from the astrochimpz.com marketing site (see
+ * app/legal/page.tsx for why they are not rewritten). The team and the
+ * locked allocations come from lib/tokenomics.ts, which holds what the
+ * chain itself says: change the numbers there, after re-reading the
+ * accounts, never here.
  */
 const PHASES = [
   {
@@ -28,7 +46,7 @@ const PHASES = [
   {
     name: "Astroworld",
     blurb: "The social hub. Player interaction, ownership, on-chain trading.",
-    status: "Upcoming" as const,
+    status: "Live · beta" as const,
   },
   {
     name: "Full Game Universe",
@@ -39,21 +57,33 @@ const PHASES = [
 
 const STATUS_STYLE: Record<string, string> = {
   Complete: "text-good border-good/30",
+  "Live · beta": "text-good border-good/30",
   "In Progress": "text-accent border-accent/40",
   Upcoming: "text-muted border-border",
 };
+
+const link = "text-accent underline";
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="mono text-[11px] uppercase tracking-widest text-muted">{label}</div>
+      <div className="mt-0.5 text-sm">{children}</div>
+    </div>
+  );
+}
 
 export default function WhitepaperPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mono mb-2 text-xs uppercase tracking-widest text-accent">Whitepaper</div>
-      <h1 className="font-display text-5xl font-black md:text-6xl">
+      <h1 className="font-display text-4xl font-black sm:text-5xl md:text-6xl">
         Astrochimpz ($CHIMP)
       </h1>
       <p className="mt-3 max-w-2xl text-muted">
-        A player-owned space economy on Solana. This page covers the roadmap
-        and token allocation - see{" "}
-        <Link href="/legal" className="text-accent underline">
+        A player-owned space economy on Solana. This page covers the roadmap,
+        the team and the token - see{" "}
+        <Link href="/legal" className={link}>
           the Legal page
         </Link>{" "}
         for the full disclaimer.
@@ -76,37 +106,138 @@ export default function WhitepaperPage() {
             </div>
           ))}
         </div>
+        <p className="mt-4 text-sm text-muted">
+          Astroworld is open to play today, free and without a wallet.{" "}
+          <Link href="/astroworld" className={link}>
+            Play the beta
+          </Link>
+        </p>
       </section>
 
-      <section className="mt-12">
+      <section id="team" className="mt-12 scroll-mt-28">
+        <h2 className="font-display text-2xl font-black md:text-3xl">Team</h2>
+        <p className="mt-3 max-w-2xl text-muted">
+          The founding team. Each person&apos;s $CHIMP is locked in a public
+          vesting contract, listed under{" "}
+          <a href="#tokenomics" className={link}>
+            Tokenomics
+          </a>
+          .
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {TEAM.map((m) => (
+            <div key={m.name} className="card p-5">
+              <div className="font-display text-xl font-bold">{m.name}</div>
+              <div className="mono mt-1 text-xs uppercase tracking-widest text-accent">{m.role}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="tokenomics" className="mt-12 scroll-mt-28">
         <h2 className="font-display text-2xl font-black md:text-3xl">Tokenomics</h2>
         <p className="mt-3 text-muted">
-          <b>Total Supply:</b> 1 billion CHIMP, fixed. Mint authority revoked -
-          no new CHIMP can ever be printed. Freeze authority revoked - wallets
-          cannot be censored. Ownership renounced - the contract is on
-          autopilot, enforced by Solana.
+          <b>Total Supply:</b> {CHIMP_SUPPLY.toLocaleString("en-US")} CHIMP
+          on-chain (about 400 million), fixed. Mint authority revoked - no new
+          CHIMP can ever be printed. Freeze authority revoked - wallets cannot
+          be censored. Ownership renounced - the contract is on autopilot,
+          enforced by Solana.{" "}
+          <a href={SOLSCAN_TOKEN_URL} target="_blank" rel="noreferrer" className={link}>
+            Check it on Solscan
+          </a>
         </p>
 
-        <div className="card mt-6 p-5">
-          <div className="mono text-xs uppercase tracking-widest text-accent">Coming soon</div>
-          <div className="mt-1 font-display text-xl font-bold">Updated token split</div>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            We&apos;re finalizing a new allocation together with token locks,
-            pending attorney review and the proper legal filings. The final
-            split will be published here with every wallet and lock address, so
-            anyone can verify it on-chain.
+        <h3 className="mt-8 font-display text-xl font-bold">Locked allocations</h3>
+        <p className="mt-3 text-muted">
+          {millions(VESTING_TOTAL)} CHIMP, {shareOfSupply(VESTING_TOTAL)} of
+          everything in existence, sits in {VESTING.length} vesting contracts
+          on Streamflow. Nobody can take tokens out ahead of the schedule
+          written into each one, and every contract is public.
+        </p>
+
+        <div className="mt-5 flex flex-col gap-4">
+          {VESTING.map((v) => (
+            <div key={v.contract} className="card p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <div className="min-w-0">
+                  <span className="font-display text-lg font-bold">{v.holder}</span>
+                  <span className="ml-2 text-sm text-muted">{v.role}</span>
+                </div>
+                <div className="mono shrink-0 text-lg font-bold text-accent">
+                  {millions(v.amount)} CHIMP
+                </div>
+              </div>
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <Fact label="Share of supply">{shareOfSupply(v.amount)}</Fact>
+                <Fact label="How it unlocks">{unlockLine(v)}</Fact>
+                <Fact label="Started · fully unlocked by">
+                  {v.started} · {v.lastUnlock}
+                </Fact>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <span className="chip mono text-[11px] text-muted">
+                  {v.cancellable ? "Can be cancelled by the project" : "Cannot be cancelled"}
+                </span>
+                <a href={contractUrl(v.contract)} target="_blank" rel="noreferrer" className={link}>
+                  Verify on Streamflow
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 space-y-3 text-sm leading-relaxed text-muted">
+          <p>
+            <b className="text-foreground">How the weekly contracts work.</b>{" "}
+            The founder&apos;s and the team&apos;s contracts release a little
+            every week, and the contract itself reads $CHIMP&apos;s market
+            price to decide how much. Near today&apos;s price they run at
+            their slowest, which spreads each one over 10 years. The higher
+            the price, the faster they release, up to a ceiling of $
+            {PRICE_CEILING_USD.toFixed(2)}: at or above it a team contract
+            would take 3 years in all and the founder&apos;s 7. That $
+            {PRICE_CEILING_USD.toFixed(2)} is a setting inside the contract.
+            It is not a forecast, a target or a promise about the price.
           </p>
-          <p className="mt-3 text-sm leading-relaxed text-muted">
-            Already done: the Raydium liquidity pool was locked permanently on
-            Nov 13, 2026, so it can&apos;t be pulled.{" "}
-            <a
-              href="https://x.com/Astrochimpz/status/2121126329558929521"
-              target="_blank"
-              rel="noreferrer"
-              className="text-accent underline"
-            >
+          <p>
+            <b className="text-foreground">Why some can be cancelled.</b> A
+            team member&apos;s allocation depends on that person staying and
+            contributing, so the project can cancel one of those contracts
+            and take back what has not yet unlocked. The founder&apos;s and
+            Astro Corp&apos;s cannot be cancelled by anyone.
+          </p>
+          <p>
+            Read from the chain on {SUPPLY_CHECKED}.{" "}
+            <a href={VESTING_DASHBOARD_URL} target="_blank" rel="noreferrer" className={link}>
+              All contracts on Streamflow
+            </a>{" "}
+            ·{" "}
+            <a href={ANNOUNCEMENT_URL} target="_blank" rel="noreferrer" className={link}>
+              The announcement on X
+            </a>
+          </p>
+        </div>
+
+        <div className="card mt-6 p-5">
+          <div className="mono text-xs uppercase tracking-widest text-accent">Liquidity</div>
+          <div className="mt-1 font-display text-xl font-bold">Locked for good</div>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            The Raydium liquidity pool was locked permanently on Nov 13, 2026,
+            so it can&apos;t be pulled.{" "}
+            <a href={LIQUIDITY_LOCK_URL} target="_blank" rel="noreferrer" className={link}>
               Proof on X
             </a>
+          </p>
+        </div>
+
+        <div className="card mt-4 p-5">
+          <div className="mono text-xs uppercase tracking-widest text-accent">Still to come</div>
+          <div className="mt-1 font-display text-xl font-bold">The full token split</div>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            The split of everything outside these contracts is being
+            finalized, pending attorney review and the proper legal filings.
+            It will be published here with every wallet address, so anyone
+            can verify it on-chain.
           </p>
         </div>
       </section>

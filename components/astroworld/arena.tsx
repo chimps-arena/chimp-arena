@@ -21,6 +21,7 @@ import { useTouchMode } from "./input-mode";
 import { sfx } from "./audio";
 import { registerInteractable, type NpcSpec } from "./npcs";
 import { matchRoom, useInMatchRoom } from "./arena-match";
+import { ReigningBanners } from "./crew-banners";
 import { chapter2Done, recordTrial, storyStore, TRIAL_CHAMPION, TRIAL_PASS } from "./story-state";
 
 export const TRIAL_SECONDS = 60;
@@ -276,6 +277,8 @@ export function Arena() {
             )}
           </group>
         ))}
+        {/* last week's winning crew flies its banners on the inside of the wall */}
+        <ReigningBanners />
         {/* floodlights */}
         {[0.4, 2.0, 3.6, 5.2].map((a) => (
           <group key={a} position={[Math.sin(a) * (ARENA.radius + 14), 0, Math.cos(a) * (ARENA.radius + 14)]}>

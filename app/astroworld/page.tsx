@@ -4,7 +4,9 @@ import { AstroworldClient } from "./astroworld-client";
 export const metadata: Metadata = {
   title: "Astroworld (beta)",
   description: "Fight in the Arena and explore Astroworld: the live multiplayer game of the Astrochimpz.",
-  robots: { index: false, follow: false },
+  // Hidden from search engines while it was a private build (2026-11-21);
+  // the beta has been public since 2026-12-23, so it is listed now.
+  alternates: { canonical: "/astroworld" },
 };
 
 // A game screen, not a document: two fingers on the glass must never zoom the page.

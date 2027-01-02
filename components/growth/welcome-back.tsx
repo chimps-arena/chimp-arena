@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/components/session-provider";
+import { CrownMark } from "@/components/glyphs";
 import { Lamp, tint } from "@/components/hud";
 import { utcDay } from "@/lib/game/config";
 
@@ -60,6 +60,19 @@ function playWelcomeChime() {
   } catch {
     // no Web Audio - the popup works silently
   }
+}
+
+/**
+ * How wide a name is in the popup's heading (capitals, bold), in em. Every
+ * figure sits a little above the real letter in Chakra Petch, so the name
+ * can only come out narrower than this, never wider.
+ */
+function nameEms(handle: string): number {
+  let ems = 0;
+  for (const ch of handle.toUpperCase()) {
+    ems += ch === "W" ? 0.92 : ch === "M" ? 0.84 : "I1_-".includes(ch) ? 0.52 : 0.74;
+  }
+  return ems;
 }
 
 async function quietCollect(wallet: string) {
@@ -131,32 +144,48 @@ export function WelcomeBack() {
   const away = offer.daysAway >= 3;
   const color = "var(--hud-amber)";
 
+  // The popup centres itself with m-auto, not items-center: on a screen
+  // shorter than the popup (a phone held sideways) it then starts at the top
+  // and the backdrop scrolls, where centring would cut off both ends.
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex overflow-y-auto overscroll-contain bg-black/70 p-4 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && close()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-back-title"
-        className="hud hud-panel welcome-pop flex w-full max-w-sm flex-col items-center gap-4 p-7 text-center"
+        className="hud hud-panel welcome-pop m-auto flex w-full max-w-sm flex-col items-center gap-4 p-7 text-center"
         style={{ ...tint(color), "--cut": "22px" } as React.CSSProperties}
       >
         <div className="hud-label flex items-center gap-2" style={{ color }}>
           <Lamp color={color} live /> {away ? "Pilot sighted" : "Daily check-in"}
         </div>
-        <Image
-          src="/brand/chimp-logo-200.png"
-          alt=""
-          width={72}
-          height={72}
-          className="float-y rounded-full drop-shadow-[0_0_24px_rgba(245,197,24,0.45)]"
-        />
-        <h2 id="welcome-back-title" className="text-2xl font-bold uppercase leading-tight">
+        {/* The site's crown, as in the header. It floats on the wrapper and
+            glows on the mark: on one element the two animation classes would
+            override each other. */}
+        <div className="float-y py-1.5">
+          <CrownMark
+            size={72}
+            className="crown-pulse text-[color:var(--neon)] drop-shadow-[0_0_12px_rgba(181,123,255,0.75)]"
+          />
+        </div>
+        {/* A long name shrinks to fit the popup's width (cqw = this heading's
+            width) instead of running off both sides; wrapping is the fallback
+            for a browser without container units. */}
+        <h2
+          id="welcome-back-title"
+          className="@container w-full text-2xl font-bold uppercase leading-tight [overflow-wrap:anywhere]"
+        >
           Welcome back,
           <br />
-          <span style={{ color }}>{me.player.handle}</span>
+          <span
+            className="tracking-[0.02em]"
+            style={{ color, fontSize: `min(1em, calc(100cqw / ${nameEms(me.player.handle).toFixed(2)}))` }}
+          >
+            {me.player.handle}
+          </span>
         </h2>
         <p className="text-sm text-muted">
           {away

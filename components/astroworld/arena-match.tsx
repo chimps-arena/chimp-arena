@@ -34,6 +34,7 @@ import {
 } from "@chimp-arena/shared";
 import { playerPosition } from "./npcs";
 import { BotTag, CrewTag } from "./crew-tag";
+import { useReigningCrew } from "./crew-week";
 import { GloryEarned } from "./career";
 
 /* ------------------------------ which room ------------------------------ */
@@ -357,6 +358,18 @@ const PANEL = "rounded-xl border border-amber-400/60 bg-black/75 px-5 py-2 text-
 const BTN =
   "pointer-events-auto rounded-md border border-amber-400/70 bg-[#1a0f2e]/90 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:bg-amber-400/20 touchui:px-2 touchui:py-0.5 touchui:text-[10px]";
 
+/** Whose colours the Arena flies this week (last week's winning crew). Nothing when there is none. */
+function ReigningLine() {
+  const crew = useReigningCrew();
+  if (!crew) return null;
+  return (
+    <div className="mt-0.5 text-[11px] text-white/70 touchui:hidden">
+      This week the Arena flies the colours of <CrewTag tag={crew.tag} color={crew.color} />
+      <span style={{ color: crew.color }}>{crew.name}</span>
+    </div>
+  );
+}
+
 function Standings({ rows, meId, max }: { rows: Standing[]; meId: string; max: number }) {
   return (
     <div className="mx-auto mt-1 w-56 text-left text-xs">
@@ -512,6 +525,7 @@ export function ArenaMatchHud({
           <>
             <div className="text-lg font-black">Fighters are walking out</div>
             <div className="text-[11px] text-white/70">{snap.rows.length} in the ring · the count starts in a moment</div>
+            <ReigningLine />
           </>
         )}
 
@@ -519,6 +533,7 @@ export function ArenaMatchHud({
           <>
             <div className="text-4xl font-black tabular-nums text-amber-300">{Math.max(1, snap.secondsLeft)}</div>
             <div className="text-[11px] text-white/70">Weapons free when the count ends · first to {snap.killTarget}</div>
+            <ReigningLine />
           </>
         )}
 

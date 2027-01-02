@@ -31,7 +31,8 @@ const RECEIPTS = [
   },
   {
     title: "Fixed supply, no admin keys",
-    blurb: "1 billion $CHIMP, fixed. Mint and freeze authority revoked, ownership renounced. Check it on Solscan.",
+    // About 400 million on-chain (lib/tokenomics.ts). It said "1 billion" until 2026-12-31; the mint account holds 399,999,717.
+    blurb: "About 400 million $CHIMP, fixed. Mint and freeze authority revoked, ownership renounced. Check it on Solscan.",
     href: SOLSCAN_TOKEN_URL,
     cta: "View on Solscan",
   },

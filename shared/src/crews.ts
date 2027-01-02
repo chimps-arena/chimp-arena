@@ -117,3 +117,135 @@ export function readPassClaims(claims: unknown, nowS: number): PlayerPass | null
   }
   return { wallet: c.sub, handle: c.handle, level, guest, crew };
 }
+
+/* ------------------------------ the weekly crew race ------------------------------ */
+
+/**
+ * Every week the crews race, and the crew that wins flies its banners in the
+ * Arena for the week after (founders' rules, 2026-12-10: every member's score
+ * counts, and what the winners get is standing, never money).
+ *
+ * A week runs Monday 00:00 UTC to the next Monday, the same week the site's
+ * weekly rewards use.
+ *
+ * What counts: XP from the site's missions, and Glory from Arena matches. The
+ * founders' wording was "XP"; Glory did not exist then, and without it nothing
+ * a player does in Astroworld would move their crew. Each can be switched off
+ * here. Guests never count. Glory counts only up to a daily amount for each
+ * member (CREW_GLORY_DAILY_CAP below).
+ */
+export const CREW_SCORE_COUNTS = { missionXp: true, arenaGlory: true } as const;
+
+/**
+ * At most this much of one member's Arena Glory counts toward their crew on
+ * one UTC day. Their own Glory, rank and place on the Arena leaderboard are
+ * not touched.
+ *
+ * Why: a match is worth 150 to 440 Glory, takes about three minutes and can be
+ * played against the Arena's bots all day, while a strong day of missions is a
+ * few hundred XP (the best on record is about 1,000). Uncapped, one member
+ * with a free afternoon outscores a whole crew's week of missions, and the
+ * race stops being about how many members turn up. 500 is about two good
+ * matches, or a good day of missions.
+ */
+export const CREW_GLORY_DAILY_CAP = 500;
+
+/**
+ * What each member's Arena matches add to their crew: every UTC day's Glory up
+ * to the cap, added up. `day` is the day a match ended on ("YYYY-MM-DD").
+ */
+export function crewGloryByMember(matches: readonly { wallet: string; day: string; glory: number }[], cap: number = CREW_GLORY_DAILY_CAP): Map<string, number> {
+  const days = new Map<string, Map<string, number>>();
+  for (const m of matches) {
+    if (!(m.glory > 0)) continue;
+    let mine = days.get(m.wallet);
+    if (!mine) days.set(m.wallet, (mine = new Map()));
+    mine.set(m.day, (mine.get(m.day) ?? 0) + m.glory);
+  }
+  const out = new Map<string, number>();
+  for (const [wallet, mine] of days) {
+    let sum = 0;
+    for (const glory of mine.values()) sum += Math.min(cap, glory);
+    out.set(wallet, sum);
+  }
+  return out;
+}
+
+const WEEK_MS = 7 * 86_400_000;
+
+/** The Monday (UTC, "YYYY-MM-DD") that starts the week `at` falls in. */
+export function crewWeekStart(at: number): string {
+  const d = new Date(at);
+  const day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const sinceMonday = (d.getUTCDay() + 6) % 7; // Monday 0 .. Sunday 6
+  return new Date(day - sinceMonday * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The week before (negative `weeks`) or after the one starting on `weekStart`. */
+export function shiftCrewWeek(weekStart: string, weeks: number): string {
+  return new Date(Date.parse(`${weekStart}T00:00:00Z`) + weeks * WEEK_MS).toISOString().slice(0, 10);
+}
+
+/** The moment (ms) the week starting on `weekStart` is over. */
+export function crewWeekEndsAt(weekStart: string): number {
+  return Date.parse(`${weekStart}T00:00:00Z`) + WEEK_MS;
+}
+
+export interface CrewWeekScore {
+  slug: string;
+  /** Everything the crew's members scored that week. */
+  score: number;
+  /** Members who scored anything that week. */
+  active: number;
+}
+
+/**
+ * Highest score first. Level on score: the crew with more members who turned
+ * up is ahead; still level: by name, only so the order never flickers.
+ */
+export function rankCrewWeek(rows: readonly CrewWeekScore[]): CrewWeekScore[] {
+  return [...rows].sort((a, b) => b.score - a.score || b.active - a.active || a.slug.localeCompare(b.slug));
+}
+
+/** The week's winner, or null when no crew scored at all. */
+export function crewWeekWinner(rows: readonly CrewWeekScore[]): CrewWeekScore | null {
+  const top = rankCrewWeek(rows)[0];
+  return top && top.score > 0 ? top : null;
+}
+
+/**
+ * Add up a week: one line per player who scored (their crew, what they
+ * scored), and every crew that should appear even with nothing.
+ */
+export function tallyCrewWeek(crews: readonly string[], players: readonly { crew: string; score: number }[]): CrewWeekScore[] {
+  const by = new Map<string, CrewWeekScore>(crews.map((slug) => [slug, { slug, score: 0, active: 0 }]));
+  for (const p of players) {
+    const row = by.get(p.crew);
+    if (!row || !(p.score > 0)) continue; // a crew that no longer exists, or a player who scored nothing
+    row.score += Math.floor(p.score);
+    row.active += 1;
+  }
+  return rankCrewWeek([...by.values()]);
+}
+
+/** A crew as the race shows it. */
+export interface CrewWeekEntry extends CrewWeekScore {
+  name: string;
+  tag: string;
+  color: string;
+}
+
+/** What GET /api/crews/week answers. */
+export interface CrewWeekResponse {
+  /** False: the scores could not be read just now; show nothing rather than zeros. */
+  ready: boolean;
+  weekStart: string;
+  /** ISO time the current week closes. */
+  endsAt: string;
+  /** This week so far, leader first; every crew is listed. */
+  standings: CrewWeekEntry[];
+  /** Last week's winner, whose banners fly this week. Null: nobody scored last week. */
+  reigning: CrewWeekEntry | null;
+  /** The most Arena Glory one member can add to their crew in a day. Null: Glory does not count. */
+  gloryDailyCap: number | null;
+}

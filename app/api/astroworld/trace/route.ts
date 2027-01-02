@@ -30,7 +30,7 @@ const num = (v: unknown, max: number): number | null => (typeof v === "number" &
 const str = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
 /**
- * POST { kind, stage, lived, inStage, models, safe, tier, detail?, device } -> { ok }
+ * POST { kind, stage, lived, inStage, models, safe, tier, detail?, hidden?, gfx?, device } -> { ok }
  *
  * The game's own account of a visit that went wrong (components/astroworld/load-report.ts):
  * the page was closed under the player, a script failed, or the graphics were taken away.
@@ -72,6 +72,21 @@ export async function POST(req: Request) {
   if (typeof body.safe === "boolean") context.safe = body.safe;
   if (body.tier === "high" || body.tier === "low") context.quality = body.tier;
   put("detail", detail);
+  // Whether the player was looking at the page when it happened (a phone takes the graphics from a tab in the background).
+  if (typeof body.hidden === "boolean") context.hidden = body.hidden;
+  // What the game had asked the graphics card to hold, as the 3D library counts it.
+  const g = body.gfx && typeof body.gfx === "object" ? (body.gfx as Record<string, unknown>) : {};
+  put("geometries", num(g.geo, 1_000_000));
+  put("textures", num(g.tex, 1_000_000));
+  put("shaders", num(g.prog, 100_000));
+  // With the glow on (High graphics) a frame ends in a full-screen pass, and the counter has only
+  // seen that one call: the scene's own count is not in it, so it is left out.
+  const calls = num(g.calls, 1_000_000);
+  if (calls !== null && calls > 2) {
+    put("drawCalls", calls);
+    put("triangles", num(g.tris, 1_000_000_000));
+  }
+  put("scriptMB", num(g.heapMB, 1_000_000));
   if (typeof d.screen === "string" && /^\d{2,5}x\d{2,5}$/.test(d.screen)) context.screen = d.screen;
   put("dpr", num(d.dpr, 10));
   put("memoryGB", num(d.memory, 1024));
@@ -86,7 +101,7 @@ export async function POST(req: Request) {
     kind === "closed"
       ? `${AUTO} The game closed by itself ${when}.`
       : kind === "graphics-lost"
-        ? `${AUTO} The graphics stopped ${when}.`
+        ? `${AUTO} The graphics stopped ${when}${context.hidden === true ? ", with the page in the background" : ""}.`
         : `${AUTO} Script error ${when}: ${detail ?? "no detail"}`;
 
   const { error } = await db.from("beta_feedback").insert({ wallet: null, handle: null, message: message.slice(0, 2000), contact: null, context });
