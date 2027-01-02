@@ -65,9 +65,15 @@ export function NavBar() {
       style={{ boxShadow: "inset 0 -1px 0 var(--hud-edge), 0 8px 30px -18px var(--neon)" }}
     >
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5 sm:px-6">
+        {/* Only the player's name gives way when the row is short of room: it
+            is cut with an ellipsis. Everything else keeps its size (shrink-0,
+            one line), and what a narrower screen leaves out is chosen here by
+            breakpoint, so the row can never be wider than the screen. Measured
+            for the worst case: a 20-letter name of W's, a 4-digit streak and a
+            balance of the whole supply. */}
         <Link
           href="/"
-          className="flex items-center gap-2.5"
+          className="flex shrink-0 items-center gap-2.5"
           aria-label="Astrochimpz, Chimp Arena: home"
         >
           <CrownMark size={30} className="text-[color:var(--neon)] drop-shadow-[0_0_8px_rgba(181,123,255,0.8)]" />
@@ -77,12 +83,12 @@ export function NavBar() {
           </span>
         </Link>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex min-w-0 items-center gap-3">
           <a
             href={BUY_CHIMP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hud-btn hidden !px-3 !py-2 !text-[0.7rem] sm:inline-flex"
+            className="hud-btn hidden shrink-0 whitespace-nowrap !px-3 !py-2 !text-[0.7rem] sm:inline-flex"
           >
             Buy ${TOKEN_SYMBOL}
           </a>
@@ -90,7 +96,7 @@ export function NavBar() {
             <>
               {me && me.streak.count >= 2 && (
                 <span
-                  className="hud-tag hidden sm:inline-flex"
+                  className="hud-tag hidden shrink-0 whitespace-nowrap sm:inline-flex"
                   style={{
                     ...tint("var(--hud-amber)"),
                     ...(me.streak.atRisk ? { boxShadow: "0 0 12px -4px var(--hud-amber)" } : {}),
@@ -104,9 +110,10 @@ export function NavBar() {
                   <Flame className="h-3 w-3" aria-hidden="true" /> {me.streak.count}
                 </span>
               )}
+              {/* the balance needs up to 182px: there is room for it from md up */}
               {realWallet && (
                 <span
-                  className="hud-tag hidden sm:inline-flex"
+                  className="hud-tag hidden shrink-0 whitespace-nowrap md:inline-flex"
                   style={tint("var(--hud-amber)")}
                   title={`Your ${TOKEN_SYMBOL} balance`}
                 >
@@ -119,28 +126,35 @@ export function NavBar() {
                   {TOKEN_SYMBOL}
                 </span>
               )}
-              <div className="hidden text-right sm:block">
-                <div className="text-sm font-bold" style={{ fontFamily: "var(--font-hud), sans-serif" }}>
+              <div className="hidden min-w-0 text-right sm:block">
+                <div
+                  className="truncate text-sm font-bold"
+                  style={{ fontFamily: "var(--font-hud), sans-serif" }}
+                  title={player.handle}
+                >
                   {player.handle}
                 </div>
-                <div className="mono text-xs text-muted">
-                  {player.xp.toLocaleString()} XP · {shortWallet(player.wallet)}
+                <div className="mono truncate text-xs text-muted">
+                  {player.xp.toLocaleString()} XP
+                  <span className="hidden lg:inline"> · {shortWallet(player.wallet)}</span>
                 </div>
               </div>
               <button
-                className="hud-btn hud-btn-ghost hidden !px-3 !py-2 !text-[0.7rem] sm:inline-flex"
+                className="hud-btn hud-btn-ghost hidden shrink-0 whitespace-nowrap !px-3 !py-2 !text-[0.7rem] lg:inline-flex"
                 style={tint("var(--muted)")}
                 onClick={() => fullDisconnect()}
               >
                 Disconnect
               </button>
-              {/* mobile: icon-only, kept a full gap-3 away from the menu
-                  toggle so it can't be mistaken for it */}
+              {/* phones and tablets: icon-only (the word needs 73px more). On
+                  phones it is kept a full gap-3 away from the menu toggle so it
+                  can't be mistaken for it */}
               <button
                 type="button"
                 aria-label="Disconnect"
+                title="Disconnect"
                 onClick={() => fullDisconnect()}
-                className="grid h-9 w-9 place-items-center border bg-surface-2 text-muted sm:hidden"
+                className="grid h-9 w-9 shrink-0 place-items-center border bg-surface-2 text-muted lg:hidden"
                 style={{ borderColor: "var(--hud-edge)" }}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -249,11 +263,11 @@ export function NavBar() {
             </a>
             <CopyContractAddress />
           </div>
-          <div className="mt-3 flex items-center justify-between border-t pt-3" style={{ borderColor: "var(--hud-edge)" }}>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3" style={{ borderColor: "var(--hud-edge)" }}>
             {player ? (
               <>
-                <div className="text-sm">
-                  <div className="font-semibold">{player.handle}</div>
+                <div className="min-w-0 text-sm">
+                  <div className="truncate font-semibold" title={player.handle}>{player.handle}</div>
                   <div className="mono text-xs text-muted">
                     {player.xp.toLocaleString()} XP
                     {realWallet && chimp != null && (
@@ -270,7 +284,7 @@ export function NavBar() {
                   </div>
                 </div>
                 <button
-                  className="hud-btn hud-btn-ghost !px-3 !py-2 !text-[0.7rem]"
+                  className="hud-btn hud-btn-ghost shrink-0 whitespace-nowrap !px-3 !py-2 !text-[0.7rem]"
                   style={tint("var(--muted)")}
                   onClick={() => fullDisconnect()}
                 >
