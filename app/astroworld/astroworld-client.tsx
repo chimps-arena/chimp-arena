@@ -8,16 +8,19 @@ import { SERVER_URL } from "@/components/astroworld/server-url";
 import { SlowNote } from "@/components/astroworld/slow-note";
 import { useSession } from "@/components/session-provider";
 
-// While the game downloads. It already fills the window, like the game will,
-// so the site header underneath is never seen or tapped by mistake.
+// While the game downloads: the top line of the page's loading screen (page.tsx), which already
+// fills the window like the game will. The words about the game under it belong to the page and
+// stay; this line goes when the game is up.
 const Placeholder = () => (
-  <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center gap-4 bg-[#07051a] text-white">
-    <div className="h-10 w-10 animate-spin rounded-full border-4 border-violet-400/30 border-t-violet-300" />
-    <div className="text-center">
-      <div className="text-sm font-black uppercase tracking-[0.3em] text-violet-200">Astroworld</div>
-      <div className="mt-1 text-xs text-white/60">Loading the game…</div>
-      <SlowNote>Still downloading the game. On a slow connection the first visit can take a minute or more; the next one is much quicker.</SlowNote>
+  <div role="status" className="shrink-0 border-b border-white/10 px-4 py-3">
+    <div className="flex items-center justify-center gap-3">
+      <div className="h-8 w-8 shrink-0 animate-spin rounded-full border-4 border-violet-400/30 border-t-violet-300" />
+      <div>
+        <div className="text-sm font-black uppercase tracking-[0.3em] text-violet-200">Astroworld</div>
+        <div className="mt-0.5 text-xs text-white/60">Loading the game…</div>
+      </div>
     </div>
+    <SlowNote>Still downloading the game. On a slow connection the first visit can take a minute or more; the next one is much quicker.</SlowNote>
   </div>
 );
 

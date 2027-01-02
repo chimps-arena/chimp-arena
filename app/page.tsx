@@ -17,6 +17,7 @@ import { loadRoster } from "@/components/home/roster";
 import heroWidths from "@/components/home/hero-widths.json";
 import { WhereWereGoing } from "@/components/home/where-were-going";
 import { JsonLd } from "@/components/json-ld";
+import { ASTROWORLD_GAME_DATA } from "@/lib/astroworld-page";
 import { SOCIAL_LINKS } from "@/lib/links";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from "@/lib/site";
 
@@ -53,18 +54,7 @@ const HOME_DATA = {
       inLanguage: "en",
       publisher: { "@id": `${SITE_ORIGIN}/#organization` },
     },
-    {
-      "@type": "VideoGame",
-      "@id": `${SITE_ORIGIN}/astroworld#game`,
-      name: "Astroworld",
-      url: `${SITE_ORIGIN}/astroworld`,
-      description: "Fight in the Arena and explore Astroworld: the live multiplayer game of the Astrochimpz.",
-      image: `${SITE_ORIGIN}/og.jpg`,
-      gamePlatform: "Web browser",
-      applicationCategory: "Game",
-      playMode: "MultiPlayer",
-      publisher: { "@id": `${SITE_ORIGIN}/#organization` },
-    },
+    ASTROWORLD_GAME_DATA,
   ],
 };
 
