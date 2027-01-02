@@ -224,7 +224,7 @@ if (want("share") || want("card")) {
     radial-gradient(640px 560px at 24% 42%, rgba(139, 92, 246, 0.5), transparent 70%),
     radial-gradient(560px 440px at 100% 0%, rgba(214, 92, 246, 0.3), transparent 68%),
     radial-gradient(620px 380px at 78% 112%, rgba(109, 70, 255, 0.36), transparent 70%); }
-  .cast { --s: 44px; --cast-left: 22px; --cast-width: 596px; --cast-frame-top: 112px; --cast-tall: 810px; --cast-drop: -212px; --cast-lead-tall: 890px; --cast-lead-drop: -246px; }
+  .cast { --s: 44px; --cast-left: 22px; --cast-width: 596px; --cast-frame-top: 112px; --cast-tall: 784px; --cast-drop: -196px; --cast-lead-tall: 890px; --cast-lead-drop: -246px; }
 
   .lockup { position: absolute; left: 686px; right: 44px; top: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
   .crown { width: 112px; height: auto; color: ${VIOLET}; filter: drop-shadow(0 0 12px rgba(181, 123, 255, 0.85)); }
@@ -276,7 +276,7 @@ ${whenReady(`await document.fonts.load('italic 700 80px "Chakra Petch"');
     radial-gradient(520px 420px at 0% 0%, rgba(124, 108, 255, 0.3), transparent 70%),
     radial-gradient(640px 360px at 30% 118%, rgba(109, 70, 255, 0.36), transparent 70%); }
   .grid { -webkit-mask-image: radial-gradient(ellipse at 34% 50%, #000 15%, transparent 78%); }
-  .cast { --s: 42px; --cast-left: 734px; --cast-width: 462px; --cast-frame-top: 104px; --cast-tall: 790px; --cast-drop: -206px; --cast-lead-tall: 870px; --cast-lead-drop: -240px; }
+  .cast { --s: 42px; --cast-left: 734px; --cast-width: 462px; --cast-frame-top: 104px; --cast-tall: 750px; --cast-drop: -176px; --cast-lead-tall: 870px; --cast-lead-drop: -240px; }
   /* the dark the words stand on, fading out before the faces */
   .shade { position: absolute; inset: 0; z-index: 6; background: linear-gradient(90deg, rgba(6, 3, 14, 0.74) 0%, rgba(6, 3, 14, 0.68) 44%, rgba(6, 3, 14, 0.34) 60%, transparent 74%); }
   /* corner marks, as on the site's panels */

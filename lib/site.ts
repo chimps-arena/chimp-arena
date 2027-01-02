@@ -13,7 +13,7 @@ export const SITE_DESCRIPTION =
 // the rest keep their own copy of a picture until its address changes, so
 // raise the number when the picture is redrawn.
 export const SHARE_PICTURE = {
-  url: "/og.jpg?v=2",
+  url: "/og.jpg?v=3",
   width: 1200,
   height: 630,
   alt: "Three Astrochimpz characters beside the crown mark and the words Astrochimpz, Chimp Arena",
